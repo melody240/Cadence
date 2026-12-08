@@ -3,9 +3,9 @@
   <h1>Cadence</h1>
   <p><strong>掌握身體狀態，理順每日行程。</strong></p>
   <p>
-    <a href="README.md">简体中文</a> ·
+    <a href="README.md">English</a> ·
+    <a href="README.zh-CN.md">简体中文</a> ·
     <strong>繁體中文</strong> ·
-    <a href="README.en.md">English</a> ·
     <a href="README.ja.md">日本語</a> ·
     <a href="README.ko.md">한국어</a>
   </p>
@@ -125,9 +125,9 @@ Cadence/
 │   ├── Config/             Info.plist、Entitlements 與建置設定
 │   ├── Tests/              睡眠、壓力與行程解析管線驗證
 │   └── Cadence续签.command  USB 實機重新簽署與覆蓋安裝腳本
-├── README.md               简体中文（預設）
+├── README.md               English（預設）
+├── README.zh-CN.md         简体中文
 ├── README.zh-TW.md         繁體中文
-├── README.en.md            English
 ├── README.ja.md            日本語
 ├── README.ko.md            한국어
 └── LICENSE                 MIT 授權條款

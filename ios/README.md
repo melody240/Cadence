@@ -1,6 +1,6 @@
 # Cadence for iOS & watchOS
 
-[← 返回项目主页](../README.md) · [繁體中文](../README.zh-TW.md) · [English](../README.en.md) · [日本語](../README.ja.md) · [한국어](../README.ko.md)
+[← 返回项目主页 (English)](../README.md) · [简体中文](../README.zh-CN.md) · [繁體中文](../README.zh-TW.md) · [日本語](../README.ja.md) · [한국어](../README.ko.md)
 
 Cadence 的 iOS 与 watchOS 客户端基于 SwiftUI 与 Apple 原生系统框架开发，支持 **iOS 17+** 与 **watchOS 10+**，不依赖第三方包管理器，克隆仓库后使用 Xcode 即可打开并构建。
 

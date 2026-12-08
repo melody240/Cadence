@@ -3,9 +3,9 @@
   <h1>Cadence</h1>
   <p><strong>몸의 상태를 살피고, 하루의 일정을 정돈합니다.</strong></p>
   <p>
-    <a href="README.md">简体中文</a> ·
+    <a href="README.md">English</a> ·
+    <a href="README.zh-CN.md">简体中文</a> ·
     <a href="README.zh-TW.md">繁體中文</a> ·
-    <a href="README.en.md">English</a> ·
     <a href="README.ja.md">日本語</a> ·
     <strong>한국어</strong>
   </p>
@@ -125,9 +125,9 @@ Cadence/
 │   ├── Config/             Info.plist, Entitlements, 빌드 설정
 │   ├── Tests/              수면·스트레스·일정 파이프라인 검증 테스트
 │   └── Cadence续签.command  USB 실기기 재서명 및 설치 스크립트
-├── README.md               简体中文 (기본)
+├── README.md               English (기본)
+├── README.zh-CN.md         简体中文
 ├── README.zh-TW.md         繁體中文
-├── README.en.md            English
 ├── README.ja.md            日本語
 ├── README.ko.md            한국어
 └── LICENSE                 MIT 라이선스
