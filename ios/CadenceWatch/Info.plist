@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>用于读取心率、HRV、心跳序列、步数、体能训练和正念会话，以计算个人生理压力。</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>用于保存你在手表端主动完成的呼吸测压会话及其运动质量信息。</string>
+	<key>NSMotionUsageDescription</key>
+	<string>主动测压期间检测手腕动作，动作过多时暂停评分，避免运动伪差影响结果。</string>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>self-care</string>
+	</array>
+</dict>
+</plist>

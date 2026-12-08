@@ -1,0 +1,39 @@
+# macOS & OS artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+
+# Xcode & Apple builds
+build/
+.build/
+.build-device/
+DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+*.hmap
+*.xccheckout
+*.xcscmblueprint
+*.playground/timeline.xctimeline
+
+# Swift Package Manager
+.swiftpm/
+
+# Future multi-platform build artifacts (Web / Android / Windows / HarmonyOS)
+node_modules/
+.next/
+dist/
+out/
+.gradle/
+local.properties
+*.keystore
+*.jks
+.env
+.env.local
+.env.*.local

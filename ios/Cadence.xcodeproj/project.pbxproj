@@ -1,0 +1,667 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0B17156D22274062E37B01C4 /* WordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB6BAEF67DF33A00061CCF6 /* WordView.swift */; };
+		280065AC328CE395D96EFD1C /* ExamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9202125844D5C543FDAD67 /* ExamsView.swift */; };
+		38D120CD80D4D3612B82BA09 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE0939AEB94B69CD21C8F51 /* Library.swift */; };
+		453924BD81A2F3A51A943C3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 20E338624CEE29D0EFFEAD85 /* Assets.xcassets */; };
+		45E1D179FCB42F17CC27E64F /* CoreDictionary.json in Resources */ = {isa = PBXBuildFile; fileRef = 20E6D15C7640DDD1E7F2FE46 /* CoreDictionary.json */; };
+		46E5408E44E334405D873D1C /* StressSampleJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1BEB996E9618E2F1D2C4FD /* StressSampleJournal.swift */; };
+		4BF19F6576454287D449CFC3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B89BE0D38984F84718376D6A /* Assets.xcassets */; };
+		5D7DA3B08637B17853D0AB7E /* Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9164FBACAAC42829F56B3E1E /* Client.swift */; };
+		62AF82196E4EF98A2D7EC3B3 /* ImageImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE095F44BAA23A2F70CD00C /* ImageImportView.swift */; };
+		727AA29BA8BE52951796D9E5 /* CadenceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D40 /* CadenceApp.swift */; };
+		727AA29BA8BE52951796D9E6 /* CadenceStagePhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D41 /* CadenceStagePhysics.swift */; };
+		727AA29BA8BE52951796D9E7 /* CadenceInteractiveText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D42 /* CadenceInteractiveText.swift */; };
+		727AA29BA8BE52951796D9E8 /* CadenceKineticMascotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D43 /* CadenceKineticMascotEngine.swift */; };
+		727AA29BA8BE52951796D9E9 /* CadenceMorphIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D44 /* CadenceMorphIcons.swift */; };
+		85A8CF1E7E5BA291CD3F87D1 /* Reading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E4CB0055CDF2726103D5F5 /* Reading.swift */; };
+		90FD1169509D3904813E5A59 /* ECDICT-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 50D6513898B507946D1B1135 /* ECDICT-LICENSE.txt */; };
+		918BF5EFC99C717DA9D1C220 /* StressWatchDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C85177248B506DC4FC3D3D /* StressWatchDisplay.swift */; };
+		95D10B9E6BD4331436884431 /* ArticleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B5569EDF31F67D52F31600 /* ArticleView.swift */; };
+		A1B2C3D4E5F6000000000001 /* WatchStressController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000011 /* WatchStressController.swift */; };
+		A1B2C3D4E5F6000000000002 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000017D6E4810A3B5E902 /* HealthModels.swift */; };
+		A1B2C3D4E5F6000000000003 /* StressMeasurement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031F9B6C9BED25A179BE842D /* StressMeasurement.swift */; };
+		A1B2C3D4E5F6000000000004 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000027D6E4810A3B5E902 /* HealthKitService.swift */; };
+		A1B2C3D4E5F6000000000005 /* StressSampleJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1BEB996E9618E2F1D2C4FD /* StressSampleJournal.swift */; };
+		ACF1B9DCA14E7F4661A7D112 /* StressMeasurement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031F9B6C9BED25A179BE842D /* StressMeasurement.swift */; };
+		AFED85FAEE34E439ACC7ACE0 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18436FABC2A7B526881D6CE9 /* Store.swift */; };
+		B16EB562F84BE280836D1A29 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 98E4167BB807F638681ABED1 /* catalog.json */; };
+		B6A77AE6C795335D47343EDC /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA0C52D09718A402588BED5 /* SettingsView.swift */; };
+		C4A91F2B7D6E4810A3B5E901 /* study-glosses.json in Resources */ = {isa = PBXBuildFile; fileRef = C4A91F2B7D6E4810A3B5E902 /* study-glosses.json */; };
+		C4A91F2B7D6E4810A3B5E903 /* ModelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A91F2B7D6E4810A3B5E904 /* ModelClient.swift */; };
+		C4A91F2B7D6E4810A3B5E905 /* ExamSourceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A91F2B7D6E4810A3B5E906 /* ExamSourceClient.swift */; };
+		C5F0280E12610D0DFABBDF74 /* CadenceWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B724C4069A4FB180EAABA11D /* CadenceWatchApp.swift */; };
+		D1A000017D6E4810A3B5E901 /* EnglishWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000017D6E4810A3B5E902 /* EnglishWorkspaceView.swift */; };
+		D1A000027D6E4810A3B5E901 /* ScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000027D6E4810A3B5E902 /* ScheduleView.swift */; };
+		D1A000037D6E4810A3B5E901 /* HealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000037D6E4810A3B5E902 /* HealthView.swift */; };
+		D2A000017D6E4810A3B5E901 /* kaoyan-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = D2A000017D6E4810A3B5E902 /* kaoyan-catalog.json */; };
+		D3A000017D6E4810A3B5E901 /* ScheduleModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000017D6E4810A3B5E902 /* ScheduleModels.swift */; };
+		D3A000027D6E4810A3B5E901 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000027D6E4810A3B5E902 /* NotificationService.swift */; };
+		D3A000037D6E4810A3B5E901 /* EventKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000037D6E4810A3B5E902 /* EventKitService.swift */; };
+		D3A000047D6E4810A3B5E901 /* AlarmService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000047D6E4810A3B5E902 /* AlarmService.swift */; };
+		D3A000057D6E4810A3B5E901 /* ScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000057D6E4810A3B5E902 /* ScheduleStore.swift */; };
+		D3A000067D6E4810A3B5E901 /* ScheduleEditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000067D6E4810A3B5E902 /* ScheduleEditorSheets.swift */; };
+		D3A000077D6E4810A3B5E901 /* SchedulePlannerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000077D6E4810A3B5E902 /* SchedulePlannerEngine.swift */; };
+		D3A000087D6E4810A3B5E901 /* ScheduleAIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000087D6E4810A3B5E902 /* ScheduleAIService.swift */; };
+		D3A000117D6E4810A3B5E901 /* ScheduleSearchAndFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000117D6E4810A3B5E902 /* ScheduleSearchAndFilterSheet.swift */; };
+		D3A000137D6E4810A3B5E901 /* CadenceVoiceMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000137D6E4810A3B5E902 /* CadenceVoiceMotion.swift */; };
+		D3A000147D6E4810A3B5E901 /* SchedulePolarPillarRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000147D6E4810A3B5E902 /* SchedulePolarPillarRing.swift */; };
+		D3A000157D6E4810A3B5E901 /* ReminderDynamicDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A000157D6E4810A3B5E902 /* ReminderDynamicDeckView.swift */; };
+		D4A000017D6E4810A3B5E901 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000017D6E4810A3B5E902 /* HealthModels.swift */; };
+		D4A000027D6E4810A3B5E901 /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000027D6E4810A3B5E902 /* HealthKitService.swift */; };
+		D4A000037D6E4810A3B5E901 /* HealthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000037D6E4810A3B5E902 /* HealthStore.swift */; };
+		D4A000057D6E4810A3B5E901 /* PhysiologicalStressScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000057D6E4810A3B5E902 /* PhysiologicalStressScorer.swift */; };
+		D4A000067D6E4810A3B5E901 /* SleepRecoveryScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000067D6E4810A3B5E902 /* SleepRecoveryScorer.swift */; };
+		D4A000067D6E4810A3B5E903 /* SleepRecoveryScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000067D6E4810A3B5E902 /* SleepRecoveryScorer.swift */; };
+		D4A000077D6E4810A3B5E901 /* StressAlgorithmResearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000077D6E4810A3B5E902 /* StressAlgorithmResearchView.swift */; };
+		D4A000087D6E4810A3B5E901 /* CadenceStressAlgorithmReport.md in Resources */ = {isa = PBXBuildFile; fileRef = D4A000087D6E4810A3B5E902 /* CadenceStressAlgorithmReport.md */; };
+		D4A000107D6E4810A3B5E901 /* SleepAlgorithmWhitepaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000107D6E4810A3B5E902 /* SleepAlgorithmWhitepaper.swift */; };
+		D4A000117D6E4810A3B5E901 /* SleepAlgorithmReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000117D6E4810A3B5E902 /* SleepAlgorithmReportView.swift */; };
+		D4A000127D6E4810A3B5E901 /* CadenceSleepAlgorithmReport.md in Resources */ = {isa = PBXBuildFile; fileRef = D4A000127D6E4810A3B5E902 /* CadenceSleepAlgorithmReport.md */; };
+		DE64E39AE782D969A01674C0 /* PhysiologicalStressScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A000057D6E4810A3B5E902 /* PhysiologicalStressScorer.swift */; };
+		E1F670E9786AFBDED19018EB /* SentenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD21F61A890562B3DA1CFDE9 /* SentenceView.swift */; };
+		E3225C55EFA065348A1CBBAD /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A520542C91D928CA7AAD7CFB /* Models.swift */; };
+		F7D54D6C78A5A400225AA9F4 /* CadenceWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DC7EE443AAD9D11AE0934208 /* CadenceWatch.app */; };
+		FC0CB21E6ADF24E540AC513C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EAAAAEC84AAE203874A82FCF /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3C685053E561783E89CB5731 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F6F4DA8D93E88A08220E03B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 042E5BE8AF61F685B098DF9C;
+			remoteInfo = CadenceWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		68118FEF0F0FF219FC18DCB5 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				F7D54D6C78A5A400225AA9F4 /* CadenceWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		031F9B6C9BED25A179BE842D /* StressMeasurement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StressMeasurement.swift; sourceTree = "<group>"; };
+		18436FABC2A7B526881D6CE9 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		20E338624CEE29D0EFFEAD85 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		20E6D15C7640DDD1E7F2FE46 /* CoreDictionary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = CoreDictionary.json; sourceTree = "<group>"; };
+		2AA0C52D09718A402588BED5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2C1BEB996E9618E2F1D2C4FD /* StressSampleJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StressSampleJournal.swift; sourceTree = "<group>"; };
+		3E30DC5D6C00F293D8503F98 /* Cadence.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cadence.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B631F69842530D659306C8F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		50D6513898B507946D1B1135 /* ECDICT-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ECDICT-LICENSE.txt; sourceTree = "<group>"; };
+		53B5569EDF31F67D52F31600 /* ArticleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArticleView.swift; sourceTree = "<group>"; };
+		5CE0939AEB94B69CD21C8F51 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		7B9202125844D5C543FDAD67 /* ExamsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExamsView.swift; sourceTree = "<group>"; };
+		7EB6BAEF67DF33A00061CCF6 /* WordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordView.swift; sourceTree = "<group>"; };
+		8BD85B15225F9BFA0E848FDC /* Cadence.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Cadence.xcconfig; sourceTree = "<group>"; };
+		9164FBACAAC42829F56B3E1E /* Client.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
+		96E4CB0055CDF2726103D5F5 /* Reading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reading.swift; sourceTree = "<group>"; };
+		98E4167BB807F638681ABED1 /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
+		9F0670691FBCF0F988A83D40 /* CadenceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceApp.swift; sourceTree = "<group>"; };
+		9F0670691FBCF0F988A83D41 /* CadenceStagePhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceStagePhysics.swift; sourceTree = "<group>"; };
+		9F0670691FBCF0F988A83D42 /* CadenceInteractiveText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceInteractiveText.swift; sourceTree = "<group>"; };
+		9F0670691FBCF0F988A83D43 /* CadenceKineticMascotEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceKineticMascotEngine.swift; sourceTree = "<group>"; };
+		9F0670691FBCF0F988A83D44 /* CadenceMorphIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceMorphIcons.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000011 /* WatchStressController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchStressController.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000013 /* CadenceWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CadenceWatch.entitlements; sourceTree = "<group>"; };
+		A520542C91D928CA7AAD7CFB /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		ADE095F44BAA23A2F70CD00C /* ImageImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageImportView.swift; sourceTree = "<group>"; };
+		B724C4069A4FB180EAABA11D /* CadenceWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceWatchApp.swift; sourceTree = "<group>"; };
+		B89BE0D38984F84718376D6A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C3C85177248B506DC4FC3D3D /* StressWatchDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StressWatchDisplay.swift; sourceTree = "<group>"; };
+		C4A91F2B7D6E4810A3B5E902 /* study-glosses.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = study-glosses.json; sourceTree = "<group>"; };
+		C4A91F2B7D6E4810A3B5E904 /* ModelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelClient.swift; sourceTree = "<group>"; };
+		C4A91F2B7D6E4810A3B5E906 /* ExamSourceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExamSourceClient.swift; sourceTree = "<group>"; };
+		D1A000017D6E4810A3B5E902 /* EnglishWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishWorkspaceView.swift; sourceTree = "<group>"; };
+		D1A000027D6E4810A3B5E902 /* ScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleView.swift; sourceTree = "<group>"; };
+		D1A000037D6E4810A3B5E902 /* HealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthView.swift; sourceTree = "<group>"; };
+		D2A000017D6E4810A3B5E902 /* kaoyan-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = kaoyan-catalog.json; sourceTree = "<group>"; };
+		D3A000017D6E4810A3B5E902 /* ScheduleModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleModels.swift; sourceTree = "<group>"; };
+		D3A000027D6E4810A3B5E902 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		D3A000037D6E4810A3B5E902 /* EventKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitService.swift; sourceTree = "<group>"; };
+		D3A000047D6E4810A3B5E902 /* AlarmService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmService.swift; sourceTree = "<group>"; };
+		D3A000057D6E4810A3B5E902 /* ScheduleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleStore.swift; sourceTree = "<group>"; };
+		D3A000067D6E4810A3B5E902 /* ScheduleEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleEditorSheets.swift; sourceTree = "<group>"; };
+		D3A000077D6E4810A3B5E902 /* SchedulePlannerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulePlannerEngine.swift; sourceTree = "<group>"; };
+		D3A000087D6E4810A3B5E902 /* ScheduleAIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleAIService.swift; sourceTree = "<group>"; };
+		D3A000117D6E4810A3B5E902 /* ScheduleSearchAndFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSearchAndFilterSheet.swift; sourceTree = "<group>"; };
+		D3A000137D6E4810A3B5E902 /* CadenceVoiceMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceVoiceMotion.swift; sourceTree = "<group>"; };
+		D3A000147D6E4810A3B5E902 /* SchedulePolarPillarRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulePolarPillarRing.swift; sourceTree = "<group>"; };
+		D3A000157D6E4810A3B5E902 /* ReminderDynamicDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderDynamicDeckView.swift; sourceTree = "<group>"; };
+		D4A000017D6E4810A3B5E902 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
+		D4A000027D6E4810A3B5E902 /* HealthKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitService.swift; sourceTree = "<group>"; };
+		D4A000037D6E4810A3B5E902 /* HealthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStore.swift; sourceTree = "<group>"; };
+		D4A000047D6E4810A3B5E902 /* Cadence.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Cadence.entitlements; sourceTree = "<group>"; };
+		D4A000057D6E4810A3B5E902 /* PhysiologicalStressScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysiologicalStressScorer.swift; sourceTree = "<group>"; };
+		D4A000067D6E4810A3B5E902 /* SleepRecoveryScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepRecoveryScorer.swift; sourceTree = "<group>"; };
+		D4A000077D6E4810A3B5E902 /* StressAlgorithmResearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StressAlgorithmResearchView.swift; sourceTree = "<group>"; };
+		D4A000087D6E4810A3B5E902 /* CadenceStressAlgorithmReport.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CadenceStressAlgorithmReport.md; sourceTree = "<group>"; };
+		D4A000107D6E4810A3B5E902 /* SleepAlgorithmWhitepaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepAlgorithmWhitepaper.swift; sourceTree = "<group>"; };
+		D4A000117D6E4810A3B5E902 /* SleepAlgorithmReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepAlgorithmReportView.swift; sourceTree = "<group>"; };
+		D4A000127D6E4810A3B5E902 /* CadenceSleepAlgorithmReport.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CadenceSleepAlgorithmReport.md; sourceTree = "<group>"; };
+		DC7EE443AAD9D11AE0934208 /* CadenceWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CadenceWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EAAAAEC84AAE203874A82FCF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FD21F61A890562B3DA1CFDE9 /* SentenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AF39DD055C3EF8226FBE929D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		03296F9BBC6D890A9B1CB335 /* CadenceWatch */ = {
+			isa = PBXGroup;
+			children = (
+				B724C4069A4FB180EAABA11D /* CadenceWatchApp.swift */,
+				A1B2C3D4E5F6000000000011 /* WatchStressController.swift */,
+				A1B2C3D4E5F6000000000012 /* Info.plist */,
+				B89BE0D38984F84718376D6A /* Assets.xcassets */,
+			);
+			path = CadenceWatch;
+			sourceTree = "<group>";
+		};
+		5CBD584046863BC7B753E57E /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				9164FBACAAC42829F56B3E1E /* Client.swift */,
+				C4A91F2B7D6E4810A3B5E904 /* ModelClient.swift */,
+				C4A91F2B7D6E4810A3B5E906 /* ExamSourceClient.swift */,
+				18436FABC2A7B526881D6CE9 /* Store.swift */,
+				D3A000027D6E4810A3B5E902 /* NotificationService.swift */,
+				D3A000037D6E4810A3B5E902 /* EventKitService.swift */,
+				D3A000047D6E4810A3B5E902 /* AlarmService.swift */,
+				D3A000057D6E4810A3B5E902 /* ScheduleStore.swift */,
+				D3A000087D6E4810A3B5E902 /* ScheduleAIService.swift */,
+				2C1BEB996E9618E2F1D2C4FD /* StressSampleJournal.swift */,
+				C3C85177248B506DC4FC3D3D /* StressWatchDisplay.swift */,
+				D4A000027D6E4810A3B5E902 /* HealthKitService.swift */,
+				D4A000037D6E4810A3B5E902 /* HealthStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		62BCE9422FF2D14F69AB80A1 = {
+			isa = PBXGroup;
+			children = (
+				03296F9BBC6D890A9B1CB335 /* CadenceWatch */,
+				BFA26F82D31C6894FD22C56C /* Cadence */,
+				8851142DA56FD885CE668A16 /* Config */,
+				FE0A091FDBFB3E9C31B7A1BD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		87DF60DE337FB58864343E39 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				20E6D15C7640DDD1E7F2FE46 /* CoreDictionary.json */,
+				D4A000087D6E4810A3B5E902 /* CadenceStressAlgorithmReport.md */,
+				D4A000127D6E4810A3B5E902 /* CadenceSleepAlgorithmReport.md */,
+				EAAAAEC84AAE203874A82FCF /* PrivacyInfo.xcprivacy */,
+				98E4167BB807F638681ABED1 /* catalog.json */,
+				D2A000017D6E4810A3B5E902 /* kaoyan-catalog.json */,
+				C4A91F2B7D6E4810A3B5E902 /* study-glosses.json */,
+				50D6513898B507946D1B1135 /* ECDICT-LICENSE.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		8851142DA56FD885CE668A16 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				4B631F69842530D659306C8F /* Info.plist */,
+				8BD85B15225F9BFA0E848FDC /* Cadence.xcconfig */,
+				D4A000047D6E4810A3B5E902 /* Cadence.entitlements */,
+				A1B2C3D4E5F6000000000013 /* CadenceWatch.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		9B10914D8B0A097ACE7176E8 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				5CE0939AEB94B69CD21C8F51 /* Library.swift */,
+				A520542C91D928CA7AAD7CFB /* Models.swift */,
+				96E4CB0055CDF2726103D5F5 /* Reading.swift */,
+				D3A000017D6E4810A3B5E902 /* ScheduleModels.swift */,
+				D3A000077D6E4810A3B5E902 /* SchedulePlannerEngine.swift */,
+				D4A000017D6E4810A3B5E902 /* HealthModels.swift */,
+				031F9B6C9BED25A179BE842D /* StressMeasurement.swift */,
+				D4A000057D6E4810A3B5E902 /* PhysiologicalStressScorer.swift */,
+				D4A000067D6E4810A3B5E902 /* SleepRecoveryScorer.swift */,
+				D4A000107D6E4810A3B5E902 /* SleepAlgorithmWhitepaper.swift */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		BFA26F82D31C6894FD22C56C /* Cadence */ = {
+			isa = PBXGroup;
+			children = (
+				FC4A695F02A8A53A129DCB9A /* App */,
+				9B10914D8B0A097ACE7176E8 /* Domain */,
+				5CBD584046863BC7B753E57E /* Services */,
+				FC338F87A058158EB824B537 /* Features */,
+				87DF60DE337FB58864343E39 /* Resources */,
+				20E338624CEE29D0EFFEAD85 /* Assets.xcassets */,
+			);
+			path = Cadence;
+			sourceTree = "<group>";
+		};
+		FC338F87A058158EB824B537 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				D1A000017D6E4810A3B5E902 /* EnglishWorkspaceView.swift */,
+				53B5569EDF31F67D52F31600 /* ArticleView.swift */,
+				7B9202125844D5C543FDAD67 /* ExamsView.swift */,
+				ADE095F44BAA23A2F70CD00C /* ImageImportView.swift */,
+				FD21F61A890562B3DA1CFDE9 /* SentenceView.swift */,
+				2AA0C52D09718A402588BED5 /* SettingsView.swift */,
+				7EB6BAEF67DF33A00061CCF6 /* WordView.swift */,
+				D1A000027D6E4810A3B5E902 /* ScheduleView.swift */,
+				D3A000067D6E4810A3B5E902 /* ScheduleEditorSheets.swift */,
+				D3A000117D6E4810A3B5E902 /* ScheduleSearchAndFilterSheet.swift */,
+				D3A000137D6E4810A3B5E902 /* CadenceVoiceMotion.swift */,
+				D3A000147D6E4810A3B5E902 /* SchedulePolarPillarRing.swift */,
+				D3A000157D6E4810A3B5E902 /* ReminderDynamicDeckView.swift */,
+				D1A000037D6E4810A3B5E902 /* HealthView.swift */,
+				D4A000077D6E4810A3B5E902 /* StressAlgorithmResearchView.swift */,
+				D4A000117D6E4810A3B5E902 /* SleepAlgorithmReportView.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		FC4A695F02A8A53A129DCB9A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				9F0670691FBCF0F988A83D40 /* CadenceApp.swift */,
+				9F0670691FBCF0F988A83D41 /* CadenceStagePhysics.swift */,
+				9F0670691FBCF0F988A83D43 /* CadenceKineticMascotEngine.swift */,
+				9F0670691FBCF0F988A83D44 /* CadenceMorphIcons.swift */,
+				9F0670691FBCF0F988A83D42 /* CadenceInteractiveText.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		FE0A091FDBFB3E9C31B7A1BD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DC7EE443AAD9D11AE0934208 /* CadenceWatch.app */,
+				3E30DC5D6C00F293D8503F98 /* Cadence.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		042E5BE8AF61F685B098DF9C /* CadenceWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB450BB86B2F07C3A45354A6 /* Build configuration list for PBXNativeTarget "CadenceWatch" */;
+			buildPhases = (
+				13B142F837C8ED6D8439AFE0 /* Sources */,
+				A76AD1345F06EB934255FAE0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CadenceWatch;
+			productName = CadenceWatch;
+			productReference = DC7EE443AAD9D11AE0934208 /* CadenceWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		61AD50A9B9189CC3CF187456 /* Cadence */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 209E0B866E5AE3AD57FF2420 /* Build configuration list for PBXNativeTarget "Cadence" */;
+			buildPhases = (
+				2EB56BE3C2D93CDAB0C52E67 /* Sources */,
+				AF39DD055C3EF8226FBE929D /* Frameworks */,
+				68118FEF0F0FF219FC18DCB5 /* Embed Watch Content */,
+				8B0AD72DF5FB9B933D77B1AB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F6DAD7919A4DEA721D576E41 /* PBXTargetDependency */,
+			);
+			name = Cadence;
+			productName = Cadence;
+			productReference = 3E30DC5D6C00F293D8503F98 /* Cadence.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F6F4DA8D93E88A08220E03B7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					61AD50A9B9189CC3CF187456 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = 226B5A598F88C918F2B38891 /* Build configuration list for PBXProject "Cadence" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = 62BCE9422FF2D14F69AB80A1;
+			productRefGroup = FE0A091FDBFB3E9C31B7A1BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				042E5BE8AF61F685B098DF9C /* CadenceWatch */,
+				61AD50A9B9189CC3CF187456 /* Cadence */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8B0AD72DF5FB9B933D77B1AB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				45E1D179FCB42F17CC27E64F /* CoreDictionary.json in Resources */,
+				D4A000087D6E4810A3B5E901 /* CadenceStressAlgorithmReport.md in Resources */,
+				D4A000127D6E4810A3B5E901 /* CadenceSleepAlgorithmReport.md in Resources */,
+				FC0CB21E6ADF24E540AC513C /* PrivacyInfo.xcprivacy in Resources */,
+				B16EB562F84BE280836D1A29 /* catalog.json in Resources */,
+				D2A000017D6E4810A3B5E901 /* kaoyan-catalog.json in Resources */,
+				C4A91F2B7D6E4810A3B5E901 /* study-glosses.json in Resources */,
+				90FD1169509D3904813E5A59 /* ECDICT-LICENSE.txt in Resources */,
+				453924BD81A2F3A51A943C3A /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A76AD1345F06EB934255FAE0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BF19F6576454287D449CFC3 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		13B142F837C8ED6D8439AFE0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5F0280E12610D0DFABBDF74 /* CadenceWatchApp.swift in Sources */,
+				A1B2C3D4E5F6000000000001 /* WatchStressController.swift in Sources */,
+				A1B2C3D4E5F6000000000002 /* HealthModels.swift in Sources */,
+				A1B2C3D4E5F6000000000003 /* StressMeasurement.swift in Sources */,
+				A1B2C3D4E5F6000000000004 /* HealthKitService.swift in Sources */,
+				A1B2C3D4E5F6000000000005 /* StressSampleJournal.swift in Sources */,
+				DE64E39AE782D969A01674C0 /* PhysiologicalStressScorer.swift in Sources */,
+				D4A000067D6E4810A3B5E903 /* SleepRecoveryScorer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2EB56BE3C2D93CDAB0C52E67 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				727AA29BA8BE52951796D9E5 /* CadenceApp.swift in Sources */,
+				727AA29BA8BE52951796D9E6 /* CadenceStagePhysics.swift in Sources */,
+				727AA29BA8BE52951796D9E8 /* CadenceKineticMascotEngine.swift in Sources */,
+				727AA29BA8BE52951796D9E9 /* CadenceMorphIcons.swift in Sources */,
+				727AA29BA8BE52951796D9E7 /* CadenceInteractiveText.swift in Sources */,
+				38D120CD80D4D3612B82BA09 /* Library.swift in Sources */,
+				E3225C55EFA065348A1CBBAD /* Models.swift in Sources */,
+				85A8CF1E7E5BA291CD3F87D1 /* Reading.swift in Sources */,
+				5D7DA3B08637B17853D0AB7E /* Client.swift in Sources */,
+				C4A91F2B7D6E4810A3B5E903 /* ModelClient.swift in Sources */,
+				C4A91F2B7D6E4810A3B5E905 /* ExamSourceClient.swift in Sources */,
+				AFED85FAEE34E439ACC7ACE0 /* Store.swift in Sources */,
+				95D10B9E6BD4331436884431 /* ArticleView.swift in Sources */,
+				280065AC328CE395D96EFD1C /* ExamsView.swift in Sources */,
+				62AF82196E4EF98A2D7EC3B3 /* ImageImportView.swift in Sources */,
+				E1F670E9786AFBDED19018EB /* SentenceView.swift in Sources */,
+				B6A77AE6C795335D47343EDC /* SettingsView.swift in Sources */,
+				0B17156D22274062E37B01C4 /* WordView.swift in Sources */,
+				D1A000017D6E4810A3B5E901 /* EnglishWorkspaceView.swift in Sources */,
+				D1A000027D6E4810A3B5E901 /* ScheduleView.swift in Sources */,
+				D3A000017D6E4810A3B5E901 /* ScheduleModels.swift in Sources */,
+				D3A000027D6E4810A3B5E901 /* NotificationService.swift in Sources */,
+				D3A000037D6E4810A3B5E901 /* EventKitService.swift in Sources */,
+				D3A000047D6E4810A3B5E901 /* AlarmService.swift in Sources */,
+				D3A000057D6E4810A3B5E901 /* ScheduleStore.swift in Sources */,
+				D3A000067D6E4810A3B5E901 /* ScheduleEditorSheets.swift in Sources */,
+				D3A000077D6E4810A3B5E901 /* SchedulePlannerEngine.swift in Sources */,
+				D3A000087D6E4810A3B5E901 /* ScheduleAIService.swift in Sources */,
+				D3A000117D6E4810A3B5E901 /* ScheduleSearchAndFilterSheet.swift in Sources */,
+				D3A000137D6E4810A3B5E901 /* CadenceVoiceMotion.swift in Sources */,
+				D3A000147D6E4810A3B5E901 /* SchedulePolarPillarRing.swift in Sources */,
+				D3A000157D6E4810A3B5E901 /* ReminderDynamicDeckView.swift in Sources */,
+				D1A000037D6E4810A3B5E901 /* HealthView.swift in Sources */,
+				D4A000077D6E4810A3B5E901 /* StressAlgorithmResearchView.swift in Sources */,
+				D4A000117D6E4810A3B5E901 /* SleepAlgorithmReportView.swift in Sources */,
+				D4A000017D6E4810A3B5E901 /* HealthModels.swift in Sources */,
+				46E5408E44E334405D873D1C /* StressSampleJournal.swift in Sources */,
+				918BF5EFC99C717DA9D1C220 /* StressWatchDisplay.swift in Sources */,
+				D4A000027D6E4810A3B5E901 /* HealthKitService.swift in Sources */,
+				D4A000037D6E4810A3B5E901 /* HealthStore.swift in Sources */,
+				ACF1B9DCA14E7F4661A7D112 /* StressMeasurement.swift in Sources */,
+				D4A000057D6E4810A3B5E901 /* PhysiologicalStressScorer.swift in Sources */,
+				D4A000067D6E4810A3B5E901 /* SleepRecoveryScorer.swift in Sources */,
+				D4A000107D6E4810A3B5E901 /* SleepAlgorithmWhitepaper.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F6DAD7919A4DEA721D576E41 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 042E5BE8AF61F685B098DF9C /* CadenceWatch */;
+			targetProxy = 3C685053E561783E89CB5731 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1D8C0C6B1D22EA8C7669B263 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		60DD6526038B3EBCB70E9F0E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/CadenceWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CadenceWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = cn.cadence.reader;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader.watchkitapp;
+				PRODUCT_NAME = CadenceWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		75BB3D5A44EA88B6630AB580 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8BD85B15225F9BFA0E848FDC /* Cadence.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Cadence.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader;
+				PRODUCT_NAME = Cadence;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		78E9FF212122B0C0397A6DB4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8BD85B15225F9BFA0E848FDC /* Cadence.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Cadence.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader;
+				PRODUCT_NAME = Cadence;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BFD315016DE16320F7E2120C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C35A852739B762BEEADF9201 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/CadenceWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CadenceWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = cn.cadence.reader;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader.watchkitapp;
+				PRODUCT_NAME = CadenceWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		209E0B866E5AE3AD57FF2420 /* Build configuration list for PBXNativeTarget "Cadence" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				75BB3D5A44EA88B6630AB580 /* Debug */,
+				78E9FF212122B0C0397A6DB4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		226B5A598F88C918F2B38891 /* Build configuration list for PBXProject "Cadence" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BFD315016DE16320F7E2120C /* Debug */,
+				1D8C0C6B1D22EA8C7669B263 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EB450BB86B2F07C3A45354A6 /* Build configuration list for PBXNativeTarget "CadenceWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C35A852739B762BEEADF9201 /* Debug */,
+				60DD6526038B3EBCB70E9F0E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F6F4DA8D93E88A08220E03B7 /* Project object */;
+}

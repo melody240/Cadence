@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "StressCompanionWaiting.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

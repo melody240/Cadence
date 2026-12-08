@@ -1,0 +1,4 @@
+// Use $(SLASH) so URLs are not parsed as xcconfig comments.
+SLASH = /
+CADENCE_API_ORIGIN = https:$(SLASH)$(SLASH)esa-1npb.onrender.com
+CADENCE_PRIVACY_POLICY_URL =
