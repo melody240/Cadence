@@ -269,17 +269,20 @@ enum SchedulePlannerEngine {
             #"(?:在)?(?:今天|明天|后天|大后天|今晚|明早|明晚)?(?:早上|上午|中午|下午|晚上|傍晚|凌晨)?(?:的)?时候"#,
             #"在?(?:今天|明天|后天|今晚|明早|明晚)(?:早上|上午|中午|下午|晚上)?"#,
             #"^(?:帮我提醒我|麻烦提醒我|请提醒我|语音提醒|提醒我一下|提醒我|帮我记一下|帮我记|记一下|记得|别忘了|别忘|给我加个提醒|加个提醒|设个提醒|定个提醒|设个|定个|安排一个|安排|加个|创建|新建)\s*"#,
+            #"^(?:在)?(?:早上|早晨|清晨|上午|中午|下午|午后|晚上|傍晚|夜里|凌晨)\s*"#,
             #"(?:提醒我|提醒一下|提醒吧|提醒|一下|吧|哦|啊|呢)$"#,
             #"^[，,、\s：:在]+|[，,、\s：:。\.！!？?在]+$"#,
         ] {
             stripped = stripped.replacingOccurrences(of: redundant, with: "", options: .regularExpression)
         }
         var coreNoun = stripped
-            .replacingOccurrences(of: #"^(?:有一个|有个|有一场|有场|有一节|有节|有)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^(?:有一个|有个|有一场|有场|有一节|有节|有)\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^(?:在)?(?:早上|早晨|清晨|上午|中午|下午|午后|晚上|傍晚|夜里|凌晨)\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^(?:有一个|有个|有一场|有场|有一节|有节|有)\s*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,。.")))
 
         var title = coreNoun
-        if title == "会议" || title == "组会" || title == "例会" || title == "面试" || title == "活动" {
+        if ["会议", "组会", "例会", "周会", "晨会", "评审会", "研讨会", "面试", "活动"].contains(title) {
             title = "参加\(title)"
         }
         if title.isEmpty {

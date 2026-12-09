@@ -543,7 +543,9 @@ struct ReminderDynamicDeckView: View {
             }
         }()
 
+        let isShadowVisible = metrics.opacity > 0.02
         let primaryShadowOpacity: Double = {
+            guard isShadowVisible else { return 0 }
             if isExpanded {
                 return dark ? 0.18 : 0.045
             }
@@ -552,8 +554,8 @@ struct ReminderDynamicDeckView: View {
                 : max(0.04, 0.115 - depth * 0.022)
         }()
 
-        let shadowRadius: CGFloat = isExpanded ? 7 : max(7, 20 - CGFloat(depth) * 4.2)
-        let shadowY: CGFloat = isExpanded ? 3 : max(3, 10 - CGFloat(depth) * 2.2)
+        let shadowRadius: CGFloat = isShadowVisible ? (isExpanded ? 7 : max(7, 20 - CGFloat(depth) * 4.2)) : 0
+        let shadowY: CGFloat = isShadowVisible ? (isExpanded ? 3 : max(3, 10 - CGFloat(depth) * 2.2)) : 0
 
         return VStack(alignment: .leading, spacing: isExpanded ? 0 : 11) {
             // Persistent Top / Main Row (Checkbox + Title + Time stay mounted across both modes!)

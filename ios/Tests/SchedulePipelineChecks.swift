@@ -126,8 +126,9 @@ struct SchedulePipelineChecks {
         let meeting = distilled[0]
         precondition(meeting.kind == .reminder)
         precondition(meeting.dueDate == makeDate(2026, 12, 5, 14, 0) && meeting.hasSpecificTime)
-        precondition(meeting.title.contains("会议"), "Expected title containing 会议, got \(meeting.title)")
-        precondition(meeting.distilledDisplayText.contains("今天 14:00"), "Got distilled: \(meeting.distilledDisplayText)")
+        precondition(meeting.title == "参加会议", "Expected title 参加会议, got \(meeting.title)")
+        precondition(meeting.keyFragments == ["会议", "2:00"], "Expected keyFragments [会议, 2:00], got \(meeting.keyFragments)")
+        precondition(meeting.distilledDisplayText == "今天 14:00 参加会议", "Got distilled: \(meeting.distilledDisplayText)")
 
         let mask = SchedulePlannerEngine.computeKeepMask(
             rawText: showcaseSentence,

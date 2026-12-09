@@ -52,6 +52,17 @@ struct ScheduleView: View {
         return isRemindersExpanded ? .compact : .balanced
     }
 
+    private var voiceStageBottomOffset: CGFloat {
+        let activeReminders = scheduleStore.orderedActiveReminders
+        if activeReminders.isEmpty {
+            return -14
+        }
+        if voiceStage != .idle {
+            return 34
+        }
+        return isRemindersExpanded ? 84 : 60
+    }
+
     var body: some View {
         let activeIdx = activeSubTab == .agenda ? 0 : 1
 
@@ -115,6 +126,7 @@ struct ScheduleView: View {
             }
         }
         .task {
+            SiriMetalPipelineCache.prewarm()
             await scheduleStore.refreshIfStale()
             ringEntranceToken &+= 1
         }
@@ -242,11 +254,6 @@ struct ScheduleView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 6)
 
-                Rectangle()
-                    .fill(CadenceStudioPalette.hairline)
-                    .frame(height: 0.6)
-                    .padding(.horizontal, 16)
-
                 ScheduleTimeBarScanView(
                     selectedDate: scheduleStore.selectedDate,
                     now: now,
@@ -266,6 +273,18 @@ struct ScheduleView: View {
                         editingEventDraft = scheduleStore.makeDefaultEventDraft(startDate: date)
                     }
                 )
+                .overlay(alignment: .top) {
+                    LinearGradient(
+                        colors: [
+                            CadenceStudioPalette.canvas,
+                            CadenceStudioPalette.canvas.opacity(0.0),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 14)
+                    .allowsHitTesting(false)
+                }
             }
         }
     }
@@ -328,7 +347,7 @@ struct ScheduleView: View {
                 ReminderDynamicDeckView(
                     reminders: activeReminders,
                     completedReminders: completedReminders,
-                    bottomScrollClearance: 138,
+                    bottomScrollClearance: 168,
                     isExpanded: $isRemindersExpanded,
                     activeIndex: $activeDeckIndex,
                     onEdit: { editingReminderDraft = makeEditDraft(from: $0) },
@@ -352,18 +371,26 @@ struct ScheduleView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            // 2. Soft Bottom Canvas Feather Mask (Lets scrolled strips dissolve gracefully behind the floating glass pebble)
+            // 2. Silky Multi-Stop Horizon Feather (Extends seamlessly through iOS floating TabBar safe area — zero bottom underflow!)
             if !isEmpty {
-                LinearGradient(
-                    stops: [
-                        .init(color: CadenceStudioPalette.canvas.opacity(0.0), location: 0.0),
-                        .init(color: CadenceStudioPalette.canvas.opacity(dark ? 0.78 : 0.84), location: 0.52),
-                        .init(color: CadenceStudioPalette.canvas, location: 1.0),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 112)
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CadenceStudioPalette.canvas.opacity(0.0), location: 0.0),
+                            .init(color: CadenceStudioPalette.canvas.opacity(0.36), location: 0.28),
+                            .init(color: CadenceStudioPalette.canvas.opacity(dark ? 0.88 : 0.90), location: 0.56),
+                            .init(color: CadenceStudioPalette.canvas.opacity(0.985), location: 0.74),
+                            .init(color: CadenceStudioPalette.canvas, location: 1.0),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 146)
+
+                    CadenceStudioPalette.canvas
+                        .frame(height: 104)
+                }
+                .padding(.bottom, -92)
                 .allowsHitTesting(false)
             }
 
@@ -378,7 +405,7 @@ struct ScheduleView: View {
                     .transition(.opacity)
             }
 
-            // 4. Single Unified Floating Liquid-Glass Siri Vessel (Glides toward lower-center when list is empty)
+            // 4. Single Unified Floating Soft-Boundary Siri Cloud (Nests in bottom horizon when list is active)
             ReminderVoiceStageView(
                 voice: voice,
                 sizeMode: voiceSizeMode,
@@ -394,8 +421,8 @@ struct ScheduleView: View {
                     }
                 }
             )
-            .padding(.bottom, isEmpty ? 72 : 4)
-            .animation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.86), value: isEmpty)
+            .offset(y: voiceStageBottomOffset)
+            .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.86), value: voiceStageBottomOffset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

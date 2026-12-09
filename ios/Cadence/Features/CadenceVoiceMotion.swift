@@ -1,3 +1,4 @@
+import CoreText
 import Metal
 import MetalKit
 import SwiftUI
@@ -6,26 +7,26 @@ import UIKit
 // MARK: - Voice Stage Visual & Layout State
 
 enum VoiceStageSizeMode: Equatable {
-    /// No active reminders: generous hero presence floating in lower-center stage.
+    /// No active reminders: generous ambient light field floating in lower-center stage.
     case expandedEmpty
-    /// Active reminders in stacked 3D deck mode: balanced presence below the deck.
+    /// Active reminders in stacked 3D deck mode: balanced ambient orb below the deck.
     case balanced
-    /// Active reminders in default expanded scrollable list mode: sleek floating bottom pebble.
+    /// Active reminders in default expanded scrollable list mode: compact soft-edge orb.
     case compact
 
     var idleOrbSize: CGSize {
         switch self {
-        case .expandedEmpty: CGSize(width: 124, height: 92)
-        case .balanced: CGSize(width: 96, height: 72)
-        case .compact: CGSize(width: 78, height: 58)
+        case .expandedEmpty: CGSize(width: 144, height: 108)
+        case .balanced: CGSize(width: 112, height: 84)
+        case .compact: CGSize(width: 92, height: 68)
         }
     }
 
     var listeningOrbSize: CGSize {
         switch self {
-        case .expandedEmpty: CGSize(width: 206, height: 118)
-        case .balanced: CGSize(width: 192, height: 108)
-        case .compact: CGSize(width: 182, height: 102)
+        case .expandedEmpty: CGSize(width: 218, height: 126)
+        case .balanced: CGSize(width: 202, height: 116)
+        case .compact: CGSize(width: 190, height: 108)
         }
     }
 }
@@ -34,28 +35,21 @@ enum VoiceDistillStage: Equatable {
     case idle
     case keyboardInput
     case listening
-    case collapsingToDot
+    case extracting
     case typing
     case dissolving
     case morphing
     case saved
 
-    var isThinkingPill: Bool {
-        self == .collapsingToDot
-    }
-
     var isTextCard: Bool {
         switch self {
-        case .keyboardInput, .typing, .dissolving, .morphing, .saved: true
-        case .idle, .listening, .collapsingToDot: false
+        case .keyboardInput, .extracting, .typing, .dissolving, .morphing, .saved: true
+        case .idle, .listening: false
         }
     }
 }
 
 // MARK: - 1. 120Hz Continuous Spring & Phase-Integration Physics Engine
-//
-// Drives ALL geometric and optical transitions of the single unified Liquid-Glass Siri Vessel
-// inside the MTKView 120Hz render loop — zero SwiftUI tree diffing, zero discrete view-swap cuts.
 
 @MainActor
 final class SiriOrbPhysicsEngine {
@@ -70,21 +64,19 @@ final class SiriOrbPhysicsEngine {
         }
     }
 
-    var widthSpring = SpringValue(value: 88)
-    var heightSpring = SpringValue(value: 64)
-    var capsuleMixSpring = SpringValue(value: 0.0) // 0 = Lamé superellipse pebble, 1 = stadium/rounded capsule
+    var widthSpring = SpringValue(value: 92)
+    var heightSpring = SpringValue(value: 68)
+    var capsuleMixSpring = SpringValue(value: 0.0)
+    var waveFloorMixSpring = SpringValue(value: 0.0)
     var amplitudeSpring = SpringValue(value: 0.16)
-    var dispersionSpring = SpringValue(value: 0.050)
-    var energySpring = SpringValue(value: 0.38)
+    var dispersionSpring = SpringValue(value: 0.052)
+    var energySpring = SpringValue(value: 0.40)
     var waveVisSpring = SpringValue(value: 1.0)
-    var thinkVisSpring = SpringValue(value: 0.0)
-    var auroraVisSpring = SpringValue(value: 0.0) // Bottom golden-lavender sunrise glow in text/reply card
+    var auroraVisSpring = SpringValue(value: 0.0)
     var listenMixSpring = SpringValue(value: 0.0)
     var pressScaleSpring = SpringValue(value: 1.0)
 
-    /// Continuously integrated wave phase: phase += (2.5 + 15.0 * low) * dt.
     var phase: Double = 0.0
-    var thinkingClock: Double = 0.0
 
     private var smoothLow: Double = 0.0
     private var smoothMid: Double = 0.0
@@ -92,13 +84,12 @@ final class SiriOrbPhysicsEngine {
     private var smoothLevel: Double = 0.0
     private var smoothPulse: Double = 0.0
     private var lastTime: CFTimeInterval?
-    private var wasThinking = false
     private var initializedSize = false
 
     func impulseTap() {
-        energySpring.velocity += 2.8
-        dispersionSpring.velocity += 0.26
-        amplitudeSpring.velocity += 1.5
+        energySpring.velocity += 2.6
+        dispersionSpring.velocity += 0.24
+        amplitudeSpring.velocity += 1.4
     }
 
     func resetClockContinuity() {
@@ -107,27 +98,26 @@ final class SiriOrbPhysicsEngine {
 
     static func targetVesselSize(
         stage: VoiceDistillStage,
+        hasLiveTranscript: Bool,
         sizeMode: VoiceStageSizeMode,
         availableWidth: CGFloat,
-        textRowEstimate: Int
+        textHeight: CGFloat
     ) -> CGSize {
-        let maxCardW = min(352, max(250, availableWidth - 28))
+        let maxCardW = min(356, max(256, availableWidth - 28))
         switch stage {
         case .idle:
             return sizeMode.idleOrbSize
         case .listening:
+            if hasLiveTranscript {
+                return CGSize(width: maxCardW, height: min(176, max(106, textHeight + 54)))
+            }
             return sizeMode.listeningOrbSize
-        case .collapsingToDot:
-            // Sleek horizontal thinking pill with left-anchored 6-dot spinner (matches siri_detail_6.jpg)
-            return CGSize(width: min(304, maxCardW - 18), height: 56)
         case .keyboardInput:
-            return CGSize(width: maxCardW, height: 64)
-        case .typing, .dissolving:
-            let extraH = CGFloat(max(0, textRowEstimate - 1)) * 24
-            return CGSize(width: maxCardW, height: min(156, 98 + extraH))
+            return CGSize(width: maxCardW, height: 68)
+        case .extracting, .typing, .dissolving:
+            return CGSize(width: maxCardW, height: min(172, max(102, textHeight + 48)))
         case .morphing, .saved:
-            let extraH = CGFloat(max(0, textRowEstimate - 1)) * 24
-            return CGSize(width: maxCardW, height: min(148, 92 + extraH))
+            return CGSize(width: maxCardW, height: min(154, max(92, textHeight + 44)))
         }
     }
 
@@ -135,37 +125,38 @@ final class SiriOrbPhysicsEngine {
         to now: CFTimeInterval,
         sizeMode: VoiceStageSizeMode,
         stage: VoiceDistillStage,
+        hasLiveTranscript: Bool,
         availableWidth: CGFloat,
-        textRowEstimate: Int,
+        textHeight: CGFloat,
         acoustic: VoiceAcousticFrame,
         isPressed: Bool,
         reduced: Bool
     ) {
         let targetSize = Self.targetVesselSize(
             stage: stage,
+            hasLiveTranscript: hasLiveTranscript,
             sizeMode: sizeMode,
             availableWidth: availableWidth,
-            textRowEstimate: textRowEstimate
+            textHeight: textHeight
         )
 
         let isListening = stage == .listening
-        let isThinking = stage.isThinkingPill
-        let isTextCard = stage.isTextCard
-        let targetCapsuleMix = (isThinking || isTextCard) ? 1.0 : 0.0
+        let isStreamingSpeech = isListening && hasLiveTranscript
+        let isCardShape = isStreamingSpeech || stage.isTextCard
+        let targetCapsuleMix = isCardShape ? 1.0 : 0.0
+        let targetWaveFloorMix = isStreamingSpeech ? 1.0 : (stage.isTextCard ? 1.0 : 0.0)
         let targetWaveVis = (stage == .idle || stage == .listening) ? 1.0 : 0.0
-        let targetThinkVis = isThinking ? 1.0 : 0.0
-        let targetAuroraVis = isTextCard ? (stage == .saved ? 1.0 : 0.82) : 0.0
+        let targetAuroraVis: Double = {
+            if isStreamingSpeech { return 0.34 }
+            if stage.isTextCard { return stage == .saved ? 1.0 : 0.88 }
+            return 0.0
+        }()
 
         if !initializedSize {
             widthSpring.value = Double(targetSize.width)
             heightSpring.value = Double(targetSize.height)
             initializedSize = true
         }
-
-        if isThinking && !wasThinking {
-            thinkingClock = 0.0
-        }
-        wasThinking = isThinking
 
         let dt: Double = {
             guard let prev = lastTime else { return 1.0 / 120.0 }
@@ -177,11 +168,11 @@ final class SiriOrbPhysicsEngine {
             widthSpring.value = Double(targetSize.width)
             heightSpring.value = Double(targetSize.height)
             capsuleMixSpring.value = targetCapsuleMix
+            waveFloorMixSpring.value = targetWaveFloorMix
             amplitudeSpring.value = isListening ? 0.44 : 0.16
-            dispersionSpring.value = isListening ? 0.078 : 0.050
-            energySpring.value = isListening ? 0.78 : 0.38
+            dispersionSpring.value = isListening ? 0.078 : 0.052
+            energySpring.value = isListening ? 0.78 : 0.40
             waveVisSpring.value = targetWaveVis
-            thinkVisSpring.value = targetThinkVis
             auroraVisSpring.value = targetAuroraVis
             listenMixSpring.value = isListening ? 1.0 : 0.0
             pressScaleSpring.value = isPressed ? 0.94 : 1.0
@@ -206,7 +197,6 @@ final class SiriOrbPhysicsEngine {
         follow(&smoothLevel, target: rawLevel, attackTau: 0.036, releaseTau: 0.18)
         follow(&smoothPulse, target: rawPulse, attackTau: 0.024, releaseTau: 0.14)
 
-        // Exact reference phase-velocity integration: low 0.0 -> 2.5, low 0.5 -> 10.0, low 1.0 -> 17.5
         let effectiveLow = isListening ? min(1.0, smoothLow * 0.85 + smoothLevel * 0.25) : 0.0
         let phaseVelocity = 2.5 + 15.0 * effectiveLow
         phase += phaseVelocity * dt
@@ -214,43 +204,87 @@ final class SiriOrbPhysicsEngine {
             phase.formTruncatingRemainder(dividingBy: 6283.1853)
         }
 
-        if isThinking || thinkVisSpring.value > 0.01 {
-            thinkingClock += dt
-        }
-
         let idleBreath = 0.5 + 0.5 * sin(now * 1.15)
         let targetAmp = isListening
             ? min(1.20, 0.26 + smoothLow * 0.70 + smoothLevel * 0.24 + smoothPulse * 0.28)
-            : (0.14 + 0.05 * idleBreath)
+            : (0.15 + 0.05 * idleBreath)
         let targetDisp = isListening
-            ? min(0.155, 0.058 + smoothLow * 0.052 + smoothHigh * 0.038 + smoothPulse * 0.026)
-            : (0.048 + 0.008 * idleBreath)
+            ? min(0.155, 0.060 + smoothLow * 0.052 + smoothHigh * 0.038 + smoothPulse * 0.026)
+            : (0.050 + 0.008 * idleBreath)
         let targetEnergy = isListening
-            ? min(1.15, 0.62 + smoothLevel * 0.52 + smoothMid * 0.16 + smoothPulse * 0.24)
-            : (0.40 + 0.07 * idleBreath)
+            ? min(1.15, 0.64 + smoothLevel * 0.50 + smoothMid * 0.16 + smoothPulse * 0.24)
+            : (0.42 + 0.08 * idleBreath)
 
-        // Silky critically-damped Apple system springs (zero harsh overshoot, effortless glide)
-        widthSpring.step(target: Double(targetSize.width), omega: 14.2, zeta: 0.86, dt: dt)
-        heightSpring.step(target: Double(targetSize.height), omega: 14.6, zeta: 0.86, dt: dt)
-        capsuleMixSpring.step(target: targetCapsuleMix, omega: 14.0, zeta: 0.88, dt: dt)
+        widthSpring.step(target: Double(targetSize.width), omega: 14.0, zeta: 0.86, dt: dt)
+        heightSpring.step(target: Double(targetSize.height), omega: 14.4, zeta: 0.86, dt: dt)
+        capsuleMixSpring.step(target: targetCapsuleMix, omega: 13.8, zeta: 0.88, dt: dt)
+        waveFloorMixSpring.step(target: targetWaveFloorMix, omega: 13.2, zeta: 0.88, dt: dt)
         amplitudeSpring.step(target: targetAmp, omega: 16.5, zeta: 0.78, dt: dt)
         dispersionSpring.step(target: targetDisp, omega: 15.0, zeta: 0.80, dt: dt)
         energySpring.step(target: targetEnergy, omega: 15.5, zeta: 0.82, dt: dt)
-        waveVisSpring.step(target: targetWaveVis, omega: 14.5, zeta: 0.90, dt: dt)
-        thinkVisSpring.step(target: targetThinkVis, omega: 14.0, zeta: 0.88, dt: dt)
-        auroraVisSpring.step(target: targetAuroraVis, omega: 13.0, zeta: 0.88, dt: dt)
+        waveVisSpring.step(target: targetWaveVis, omega: 14.2, zeta: 0.90, dt: dt)
+        auroraVisSpring.step(target: targetAuroraVis, omega: 12.8, zeta: 0.88, dt: dt)
         listenMixSpring.step(target: isListening ? 1.0 : 0.0, omega: 12.5, zeta: 0.88, dt: dt)
         pressScaleSpring.step(target: isPressed ? 0.94 : 1.0, omega: 25.0, zeta: 0.78, dt: dt)
     }
 }
 
-// MARK: - 2. Native Runtime-Compiled 120Hz Translucent Liquid-Glass Metal Renderer
+// MARK: - 2. Pre-Warmed Soft-Boundary Atmospheric Metal Renderer
 
 private struct SiriOrbUniforms {
     var viewSize: SIMD4<Float>    // (widthPt, heightPt, scale, auroraVis)
     var shapeParams: SIMD4<Float> // (orbW, orbH, capsuleMix, isDark)
     var waveParams: SIMD4<Float>  // (phase, amplitude, dispersion, energy)
-    var stateParams: SIMD4<Float> // (waveVis, thinkVis, thinkClock, listenMix)
+    var stateParams: SIMD4<Float> // (waveVis, waveFloorMix, 0, listenMix)
+}
+
+final class SiriMetalPipelineCache: @unchecked Sendable {
+    static let shared = SiriMetalPipelineCache()
+
+    private let lock = NSLock()
+    private var cachedDevice: MTLDevice?
+    private var cachedQueue: MTLCommandQueue?
+    private var cachedPipeline: MTLRenderPipelineState?
+    private var didAttempt = false
+
+    static func prewarm() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = shared.acquire()
+        }
+    }
+
+    func acquire() -> (MTLDevice, MTLCommandQueue, MTLRenderPipelineState)? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let d = cachedDevice, let q = cachedQueue, let p = cachedPipeline {
+            return (d, q, p)
+        }
+        guard !didAttempt else { return nil }
+        didAttempt = true
+        guard let device = MTLCreateSystemDefaultDevice(),
+              let queue = device.makeCommandQueue() else {
+            return nil
+        }
+        do {
+            let library = try device.makeLibrary(source: SiriOrbMetalSource.source, options: nil)
+            guard let vfn = library.makeFunction(name: "cadenceSiriOrbVertex"),
+                  let ffn = library.makeFunction(name: "cadenceSiriOrbFragment") else {
+                return nil
+            }
+            let desc = MTLRenderPipelineDescriptor()
+            desc.vertexFunction = vfn
+            desc.fragmentFunction = ffn
+            desc.colorAttachments[0].pixelFormat = .bgra8Unorm
+            desc.colorAttachments[0].isBlendingEnabled = false
+            let pipeline = try device.makeRenderPipelineState(descriptor: desc)
+            cachedDevice = device
+            cachedQueue = queue
+            cachedPipeline = pipeline
+            return (device, queue, pipeline)
+        } catch {
+            return nil
+        }
+    }
 }
 
 enum SiriOrbMetalSource {
@@ -283,8 +317,8 @@ enum SiriOrbMetalSource {
         return out;
     }
 
-    static inline float sdRoundedCapsuleCard(float2 p, float2 halfSize) {
-        float r = min(min(halfSize.x, halfSize.y), 38.0);
+    static inline float sdRoundedCloud(float2 p, float2 halfSize) {
+        float r = min(min(halfSize.x, halfSize.y), 42.0);
         float2 q = abs(p) - (halfSize - float2(r));
         return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
     }
@@ -301,70 +335,20 @@ enum SiriOrbMetalSource {
         return f / max(length(grad), 1e-4);
     }
 
-    static inline float sdMorphGlass(float2 p, float2 halfSize, float capsuleMix) {
-        float s1 = sdLameSuperellipse(p, halfSize, 2.24);
-        float s2 = sdRoundedCapsuleCard(p, halfSize);
+    static inline float sdMorphCloud(float2 p, float2 halfSize, float capsuleMix) {
+        float s1 = sdLameSuperellipse(p, halfSize, 2.15);
+        float s2 = sdRoundedCloud(p, halfSize);
         return mix(s1, s2, smoothstep(0.0, 1.0, capsuleMix));
     }
 
-    static inline float evaluateWaveCenterY(float u, float phase, float amplitude, float env) {
+    static inline float evaluateWaveCenterY(float u, float phase, float amplitude, float env, float floorMix) {
         float w1 = sin(u * 2.05 - phase * 0.52);
         float w2 = cos(u * 3.15 + phase * 0.30) * 0.36;
         float w3 = sin(u * 1.15 + phase * 0.22) * 0.30;
         float composite = (w1 + w2 + w3) / 1.66;
-        float swell = 0.04 + amplitude * 0.25;
-        return 0.02 - env * swell * composite;
-    }
-
-    static inline float3 evaluateChromaticRibbon(
-        float u,
-        float v,
-        float yCenter,
-        float dispersion,
-        float env,
-        float energy,
-        float sharpnessMul,
-        bool invertedPolarity
-    ) {
-        // Sampled reference colors: #FEAE6C golden edge & #6DBBFD blue halo
-        const float3 goldColor = float3(0.996, 0.682, 0.424);
-        const float3 amberWarm = float3(0.992, 0.545, 0.245);
-        const float3 blueColor = float3(0.427, 0.733, 0.992);
-        const float3 azureDeep = float3(0.200, 0.540, 0.992);
-
-        float signDir = invertedPolarity ? -1.0 : 1.0;
-        float localDisp = dispersion * (0.72 + 0.28 * env);
-
-        float dCenter = v - yCenter;
-        float dGold   = v - (yCenter - signDir * localDisp);
-        float dBlue   = v - (yCenter + signDir * localDisp);
-
-        float coreSigma   = (0.020 + 0.008 * energy) * sharpnessMul;
-        float chromaSigma = (0.056 + 0.020 * energy) * sharpnessMul;
-        float bloomSigma  = (0.165 + 0.048 * energy) * sharpnessMul;
-
-        float coreRidge = exp(-(dCenter * dCenter) / (2.0 * coreSigma * coreSigma));
-        float goldCore  = exp(-(dGold * dGold) / (2.0 * chromaSigma * chromaSigma));
-        float blueCore  = exp(-(dBlue * dBlue) / (2.0 * chromaSigma * chromaSigma));
-
-        float goldBloom = exp(-abs(dGold) / bloomSigma);
-        float blueBloom = exp(-abs(dBlue) / bloomSigma);
-        float whiteHalo = exp(-abs(dCenter) / (chromaSigma * 1.15));
-
-        float edgeFade   = pow(env, 1.48);
-        float chromaFade = pow(env, 1.20);
-
-        float slopeBias = clamp(sin(u * 2.05 - 0.3), -1.0, 1.0);
-        float goldWeight = 1.0 + 0.14 * slopeBias;
-        float blueWeight = 1.0 - 0.14 * slopeBias;
-
-        float3 col = float3(0.0);
-        col += mix(amberWarm, goldColor, 0.80) * (goldCore * 1.06 + goldBloom * 0.29) * chromaFade * goldWeight;
-        col += mix(azureDeep, blueColor, 0.82) * (blueCore * 1.10 + blueBloom * 0.35) * chromaFade * blueWeight;
-        float whitePeak = (coreRidge * 1.20 + whiteHalo * 0.17) * edgeFade;
-        col += float3(1.0, 0.994, 0.988) * whitePeak;
-
-        return col * (0.78 + 0.40 * energy);
+        float swell = (0.045 + amplitude * 0.26) * mix(1.0, 0.56, floorMix);
+        float baseLine = mix(0.02, 0.58, floorMix);
+        return baseLine - env * swell * composite;
     }
 
     fragment float4 cadenceSiriOrbFragment(
@@ -375,8 +359,8 @@ enum SiriOrbMetalSource {
         float auroraVis = clamp(uni.viewSize.w, 0.0, 1.0);
         float2 pos      = in.uv * size;
 
-        float orbW       = max(16.0, uni.shapeParams.x);
-        float orbH       = max(16.0, uni.shapeParams.y);
+        float orbW       = max(24.0, uni.shapeParams.x);
+        float orbH       = max(24.0, uni.shapeParams.y);
         float capsuleMix = clamp(uni.shapeParams.z, 0.0, 1.0);
         float isDark     = clamp(uni.shapeParams.w, 0.0, 1.0);
 
@@ -385,193 +369,155 @@ enum SiriOrbMetalSource {
         float dispersion = clamp(uni.waveParams.z, 0.01, 0.24);
         float energy     = clamp(uni.waveParams.w, 0.0, 1.25);
 
-        float waveVis    = clamp(uni.stateParams.x, 0.0, 1.0);
-        float thinkVis   = clamp(uni.stateParams.y, 0.0, 1.0);
-        float thinkClock = uni.stateParams.z;
-        float listenMix  = clamp(uni.stateParams.w, 0.0, 1.0);
+        float waveVis      = clamp(uni.stateParams.x, 0.0, 1.0);
+        float waveFloorMix = clamp(uni.stateParams.y, 0.0, 1.0);
+        float listenMix    = clamp(uni.stateParams.w, 0.0, 1.0);
 
         float2 center   = size * 0.5;
         float2 p        = pos - center;
         float2 halfSize = float2(orbW * 0.5, orbH * 0.5);
 
-        float sdf = sdMorphGlass(p, halfSize, capsuleMix);
-        float insideMask = 1.0 - smoothstep(-0.65, 0.65, sdf);
+        float sdf = sdMorphCloud(p, halfSize, capsuleMix);
 
-        // 1. Exterior Contact Shadow (clean neutral shadow in Light Mode; soft optical breath in Dark Mode)
-        float3 outRGB = float3(0.0);
-        float outA = 0.0;
+        // Quad-edge safety vignette: guarantees strictly 0.000 alpha before MTKView bounds under any expansion!
+        float2 edgeDist = min(pos, size - pos);
+        float quadFade = smoothstep(0.0, 26.0, min(edgeDist.x, edgeDist.y));
 
-        if (sdf > -1.0) {
-            float2 shadowOffset = float2(0.0, mix(6.0, 4.0, capsuleMix));
-            float shadowSdf = sdMorphGlass(p - shadowOffset, halfSize * 0.95, capsuleMix);
-            float shadowSpread = mix(15.0, 13.0, capsuleMix);
-            float shadowAlpha = exp(-max(0.0, shadowSdf) / shadowSpread) * (isDark > 0.5 ? 0.48 : 0.17);
+        // Broad C2-continuous cosine-bell feathering: zero hard border, zero boxiness!
+        float featherW = mix(26.0, 34.0, capsuleMix);
+        float edgeT = clamp((sdf + featherW * 0.50) / (featherW * 1.72), 0.0, 1.0);
+        float softEnv = pow(0.5 + 0.5 * cos(edgeT * 3.14159265), 1.92) * quadFade;
 
-            if (isDark > 0.5) {
-                float auraSpread = 17.0;
-                float auraFalloff = exp(-max(0.0, sdf) / auraSpread);
-                float lowerBias = smoothstep(-0.25, 0.95, p.y / max(halfSize.y, 1.0));
-                float uOut = clamp(p.x / max(halfSize.x, 1.0), -1.2, 1.2);
-                float3 auraTint = mix(
-                    float3(0.427, 0.733, 0.992),
-                    float3(0.996, 0.682, 0.424),
-                    smoothstep(-0.5, 0.5, -uOut * 0.3 + sin(phase * 0.25) * 0.3)
-                );
-                float auraStrength = auraFalloff * lowerBias * (0.04 + 0.10 * energy + 0.05 * auroraVis) * max(waveVis, auroraVis * 0.6);
-                outRGB = auraTint * auraStrength;
-                float maxAura = max(outRGB.r, max(outRGB.g, outRGB.b));
-                outA = clamp(max(shadowAlpha, maxAura), 0.0, 0.88);
-            } else {
-                // Cool subtle slate-tinted shadow on Light Porcelain
-                float3 slateShadow = float3(0.06, 0.08, 0.14) * shadowAlpha;
-                outRGB = slateShadow;
-                outA = clamp(shadowAlpha, 0.0, 0.45);
-            }
+        // Wide outer atmospheric halo breathing seamlessly into the page canvas
+        float outerHalo = exp(-max(0.0, sdf + 6.0) / mix(24.0, 30.0, capsuleMix)) * quadFade;
+        if (softEnv <= 0.001 && outerHalo <= 0.002) {
+            return float4(0.0);
         }
 
-        if (insideMask <= 0.001) {
-            return float4(outRGB, outA);
-        }
-
-        // 2. Translucent Smoked-Quartz / Obsidian Liquid-Glass Interior (Semi-Transparent over Material!)
-        // Notice: Genuine semi-transparency (alpha < 1.0) lets background softly transmit through the lower
-        // curved glass bowl just like siri_detail_6.jpg — airy & jewel-like in Light Mode, deep in Dark Mode!
         float2 uv = p / max(halfSize, float2(1.0));
-        float u = clamp(uv.x, -1.0, 1.0);
-        float v = clamp(uv.y, -1.0, 1.0);
+        float u = clamp(uv.x, -1.25, 1.25);
+        float v = clamp(uv.y, -1.25, 1.25);
+        float horizEnv = pow(max(0.0, cos(clamp(u, -1.0, 1.0) * 1.5707963)), mix(1.40, 1.16, waveFloorMix));
 
-        float lowerGrad = smoothstep(-0.10, 0.98, v);
+        // 3D volumetric orbiting subsurface color lobes (gives idle & listening orb living spherical volume)
+        float2 pA = float2(-0.34 * cos(phase * 0.22), -0.20 * sin(phase * 0.18));
+        float2 pB = float2( 0.36 * cos(phase * 0.20 + 1.1), 0.18 * sin(phase * 0.24 + 0.7));
+        float2 pC = float2( 0.06 * sin(phase * 0.16), -0.26 * cos(phase * 0.19 + 2.1));
+        float lobeScale = mix(1.0, 0.30, capsuleMix);
+        float lobeA = exp(-dot(uv - pA, uv - pA) * 2.05) * lobeScale;
+        float lobeB = exp(-dot(uv - pB, uv - pB) * 2.05) * lobeScale;
+        float lobeC = exp(-dot(uv - pC, uv - pC) * 2.35) * lobeScale;
 
-        // Unpremultiplied base glass tint & translucency alpha
-        float3 glassTopColor = isDark > 0.5
-            ? float3(0.032, 0.036, 0.050)
-            : float3(0.095, 0.110, 0.148); // Smoky slate-quartz in Light Mode (never harsh pitch #000000!)
-        float3 glassBottomColor = isDark > 0.5
-            ? float3(0.095, 0.106, 0.136)
-            : float3(0.220, 0.242, 0.300); // Airy translucent smoked pearl-slate bowl in Light Mode
+        // Chromatic wave profiles (shared organic geometry for Light & Dark modes)
+        float yCenter = evaluateWaveCenterY(clamp(u, -1.0, 1.0), phase, amplitude, horizEnv, waveFloorMix);
+        float localDisp = dispersion * (0.70 + 0.30 * horizEnv) * mix(1.0, 0.88, waveFloorMix);
+        float sharpness = mix(1.0, 0.86, waveFloorMix);
 
-        float topAlpha = isDark > 0.5 ? 0.86 : 0.78;
-        float bottomAlpha = isDark > 0.5 ? 0.62 : 0.54;
-        // Text capsule increases readability contrast slightly at top while keeping translucent aurora floor
-        float glassAlpha = mix(topAlpha, bottomAlpha, lowerGrad) + auroraVis * 0.08;
-        glassAlpha = clamp(glassAlpha, 0.45, 0.92);
+        float dCenter = v - yCenter;
+        float dGold   = v - (yCenter - localDisp);
+        float dBlue   = v - (yCenter + localDisp);
 
-        float3 baseTint = mix(glassTopColor, glassBottomColor, lowerGrad * (0.85 - 0.25 * capsuleMix));
+        float coreSig   = (0.024 + 0.009 * energy) * sharpness;
+        float chromaSig = (0.072 + 0.026 * energy) * sharpness;
+        float bloomSig  = (0.210 + 0.060 * energy) * sharpness;
 
-        // Curved optical glass lens shelf ("壁纸的轮廓 经过玻璃就弯了")
-        float shelfY = 0.54 + 0.22 * (u * u);
-        float shelfLine = exp(-pow((v - shelfY) / 0.085, 2.0)) * pow(max(0.0, 1.0 - u * u * 0.78), 0.8);
-        baseTint += float3(0.09, 0.10, 0.13) * shelfLine * (1.0 - 0.60 * capsuleMix);
+        float coreRidge = exp(-(dCenter * dCenter) / (2.0 * coreSig * coreSig)) * pow(horizEnv, 1.45);
+        float goldCore  = exp(-(dGold * dGold) / (2.0 * chromaSig * chromaSig)) * pow(horizEnv, 1.15);
+        float blueCore  = exp(-(dBlue * dBlue) / (2.0 * chromaSig * chromaSig)) * pow(horizEnv, 1.15);
+        float goldBloom = exp(-abs(dGold) / bloomSig) * horizEnv;
+        float blueBloom = exp(-abs(dBlue) / bloomSig) * horizEnv;
 
-        // Additive internal optical light emission (stays vivid regardless of glass translucency!)
-        float3 additiveLight = float3(0.0);
+        // Inverted 0.72x lower reflection
+        float refBaseY = 0.68 + 0.13 * (u * u);
+        float refWaveY = refBaseY + (0.02 - yCenter) * 0.72;
+        float dRefGold = v - (refWaveY + localDisp * 0.85);
+        float dRefBlue = v - (refWaveY - localDisp * 0.85);
+        float refSig   = chromaSig * 1.85;
+        float refMask  = smoothstep(0.24, 0.56, v) * (1.0 - waveFloorMix * 0.80) * horizEnv;
+        float refGold  = exp(-(dRefGold * dRefGold) / (2.0 * refSig * refSig)) * refMask;
+        float refBlue  = exp(-(dRefBlue * dRefBlue) / (2.0 * refSig * refSig)) * refMask;
 
-        // Curved lower internal meniscus refraction crescent
-        float innerWallDist = -sdf;
-        float meniscusWidth = mix(2.2, 1.7, capsuleMix);
-        float innerMeniscus = exp(-pow((innerWallDist - 1.9) / meniscusWidth, 2.0));
-        float bottomArcMask = smoothstep(-0.04, 0.84, v) * (0.42 + 0.58 * pow(max(0.0, 1.0 - abs(u) * 0.55), 1.15));
-        float meniscusStrength = (isDark > 0.5 ? 0.34 : 0.46) + 0.12 * listenMix;
-        additiveLight += float3(0.88, 0.91, 0.97) * innerMeniscus * bottomArcMask * meniscusStrength * (1.0 - 0.32 * capsuleMix);
+        // Bottom sunrise aurora wash when streaming text / dissolving / morphing
+        float archCurve = 0.76 + 0.26 * (u * u) - 0.04 * sin(u * 2.1 - phase * 0.22);
+        float distFloor = max(0.0, archCurve - v);
+        float auroraBand = exp(-(distFloor * distFloor) / (2.0 * 0.36 * 0.36)) * smoothstep(-0.25, 1.05, v) * pow(max(0.0, cos(clamp(u, -1.0, 1.0) * 1.35)), 1.15) * auroraVis;
+        float auroraSweep = clamp(0.5 + 0.5 * sin(u * 1.8 - phase * 0.20 + 0.35), 0.0, 1.0);
 
-        // 3. Horizon Chromatic Dispersion Ribbon + Inverted 0.72x Lower Glass Reflection (Idle / Listening)
-        if (waveVis > 0.001) {
-            float env = pow(max(0.0, cos(u * 1.5707963)), 1.48);
-            float yCenter = evaluateWaveCenterY(u, phase, amplitude, env);
+        if (isDark > 0.5) {
+            // DARK MODE: Borderless nocturnal indigo mist + 3D subsurface aurora melting invisibly into #0A0B0F
+            float3 coreBase = mix(float3(0.048, 0.054, 0.082), float3(0.078, 0.088, 0.128), smoothstep(-0.25, 0.90, v));
+            float baseAlpha = softEnv * (0.76 + 0.10 * capsuleMix);
 
-            float3 primaryLight = evaluateChromaticRibbon(
-                u, v, yCenter, dispersion, env, energy, 1.0, false
-            );
+            const float3 goldCol = float3(0.996, 0.682, 0.424);
+            const float3 blueCol = float3(0.427, 0.733, 0.992);
+            const float3 irisCol = float3(0.595, 0.545, 0.995);
 
-            float reflectedBaseY = 0.71 + 0.13 * (u * u);
-            float reflectedWaveY = reflectedBaseY + (0.02 - yCenter) * 0.72;
-            float reflectMask = smoothstep(0.28, 0.58, v) * smoothstep(1.02, 0.86, v);
-            float3 reflectedLight = evaluateChromaticRibbon(
-                u, v, reflectedWaveY, dispersion * 0.92, env * 0.88, energy * 0.74, 1.75, true
-            );
-
-            float3 rimChromaBounce = mix(
-                float3(0.427, 0.733, 0.992),
-                float3(0.996, 0.682, 0.424),
-                0.5 + 0.5 * sin(u * 2.1 - phase * 0.48)
-            );
-            float rimBounceStrength = innerMeniscus * bottomArcMask * env * (0.15 + 0.20 * energy);
-
-            additiveLight += (primaryLight + reflectedLight * reflectMask * (0.18 + 0.06 * energy) + rimChromaBounce * rimBounceStrength) * waveVis;
-        }
-
-        // 4. Left-Anchored 6-Dot Sequential Thinking Spinner (Matches siri_detail_6.jpg Middle-Right!)
-        if (thinkVis > 0.001) {
-            float ringR = min(orbH * 0.25, 9.8);
-            // Smoothly anchored inside the left rounded cap of the horizontal thinking pill
-            float leftAnchorX = -halfSize.x + max(halfSize.y, 28.0);
-            float2 orbitCenter = float2(mix(0.0, leftAnchorX, capsuleMix), 0.0);
-            const float cyclePeriod = 1.2;
-            float3 dotsLight = float3(0.0);
-
-            for (int i = 0; i < 6; ++i) {
-                float angle = -1.5707963 + float(i) * (6.2831853 / 6.0);
-                float2 dotPos = orbitCenter + float2(cos(angle), sin(angle)) * ringR;
-
-                float phaseSec = fmod(thinkClock - float(i) * 0.2 + cyclePeriod * 4.0, cyclePeriod);
-                float distToPeak = min(phaseSec, cyclePeriod - phaseSec);
-                float pulse = exp(-(distToPeak * distToPeak) / (2.0 * 0.16 * 0.16));
-
-                float dotRadius = mix(1.85, 3.05, pulse);
-                float d = length(p - dotPos);
-
-                float dotCore = 1.0 - smoothstep(dotRadius - 0.72, dotRadius + 0.62, d);
-                float dotGlow = exp(-(d * d) / (2.0 * (dotRadius * 2.25) * (dotRadius * 2.25)));
-                float brightness = mix(0.24, 1.14, pulse);
-
-                float3 dotTint = mix(float3(0.84, 0.91, 1.0), float3(1.0, 0.99, 0.98), pulse);
-                dotsLight += dotTint * (dotCore * brightness + dotGlow * 0.46 * pulse);
+            float3 light = (goldCol * lobeA * 0.16 + blueCol * lobeB * 0.19 + irisCol * lobeC * 0.16)
+                         * (0.72 + 0.45 * energy) * softEnv;
+            if (waveVis > 0.001) {
+                float3 wCol = goldCol * (goldCore * 1.05 + goldBloom * 0.34 + refGold * 0.25)
+                            + blueCol * (blueCore * 1.10 + blueBloom * 0.40 + refBlue * 0.27)
+                            + float3(1.0, 0.992, 0.985) * (coreRidge * 1.24);
+                light += wCol * (0.78 + 0.40 * energy) * waveVis * softEnv;
+            }
+            if (auroraVis > 0.001) {
+                float3 aCol = mix(goldCol, mix(irisCol, blueCol, 0.5), auroraSweep);
+                light += aCol * auroraBand * 0.72 * softEnv;
             }
 
-            additiveLight += dotsLight * thinkVis;
+            // Soft outer atmospheric breath
+            float3 ambient = mix(blueCol, goldCol, 0.5 + 0.5 * sin(u * 1.4 - phase * 0.25))
+                           * outerHalo * (0.05 + 0.11 * energy + 0.05 * listenMix);
+
+            light = (light * (1.0 + light * 0.12)) / (1.0 + light * 0.52);
+            float3 premulRGB = coreBase * baseAlpha + light + ambient;
+            float lum = clamp(max(premulRGB.r, max(premulRGB.g, premulRGB.b)), 0.0, 1.0);
+            float finalA = clamp(max(baseAlpha, lum), 0.0, 0.95);
+            return float4(min(premulRGB, float3(finalA)), finalA);
+        } else {
+            // LIGHT MODE: Pure luminous pearl-white core + airy pastel 3D lobes (zero muddy grey ring on #F3F5F8!)
+            float3 pearlBase = float3(0.996, 0.998, 1.000);
+
+            const float3 warmApricot = float3(0.995, 0.565, 0.265);
+            const float3 skyCerulean = float3(0.255, 0.575, 0.995);
+            const float3 softIris    = float3(0.515, 0.445, 0.985);
+
+            // Airy pastel 3D lobes give the orb organic volume without darkening the outer rim
+            float3 pastelWash = mix(pearlBase, float3(1.0, 0.85, 0.75), lobeA * 0.44);
+            pastelWash = mix(pastelWash, float3(0.76, 0.89, 1.0), lobeB * 0.48);
+            pastelWash = mix(pastelWash, float3(0.84, 0.80, 1.0), lobeC * 0.42);
+
+            float3 cloudColor = mix(pastelWash, float3(0.995, 0.997, 1.000), capsuleMix * 0.68);
+            float chromaPresence = clamp((lobeA + lobeB + lobeC) * 0.28, 0.0, 0.55);
+
+            if (waveVis > 0.001) {
+                float gStrength = clamp((goldCore * 0.94 + goldBloom * 0.42 + refGold * 0.26) * (0.80 + 0.34 * energy) * waveVis, 0.0, 0.95);
+                float bStrength = clamp((blueCore * 0.98 + blueBloom * 0.46 + refBlue * 0.28) * (0.80 + 0.34 * energy) * waveVis, 0.0, 0.95);
+                float3 blueIris = mix(skyCerulean, softIris, clamp(0.35 + 0.35 * sin(u * 2.0 + phase * 0.3), 0.0, 1.0));
+                float softRidge = exp(-(dCenter * dCenter) / (2.0 * (coreSig * 1.65) * (coreSig * 1.65))) * pow(horizEnv, 1.40);
+
+                cloudColor = mix(cloudColor, warmApricot, gStrength * 0.86);
+                cloudColor = mix(cloudColor, blueIris, bStrength * 0.86);
+                cloudColor = mix(cloudColor, float3(1.0, 1.0, 1.0), clamp(softRidge * 0.96 * waveVis, 0.0, 0.96));
+                chromaPresence = max(chromaPresence, max(gStrength, bStrength));
+            }
+
+            if (auroraVis > 0.001) {
+                float3 aTint = mix(warmApricot, mix(softIris, skyCerulean, 0.52), auroraSweep);
+                float aMix = clamp(auroraBand * 0.54, 0.0, 0.64);
+                cloudColor = mix(cloudColor, aTint, aMix);
+                chromaPresence = max(chromaPresence, aMix);
+            }
+
+            // Whisper-soft pastel outer atmospheric breath melting seamlessly into #F3F5F8 porcelain
+            float3 haloTint = mix(float3(0.55, 0.78, 1.0), float3(1.0, 0.76, 0.58), 0.5 + 0.5 * sin(u * 1.5 - phase * 0.25));
+            float haloA = outerHalo * (0.10 + 0.13 * energy + 0.06 * listenMix) * (1.0 - softEnv * 0.65);
+
+            float cloudAlpha = clamp(softEnv * (0.88 + 0.10 * chromaPresence), 0.0, 0.97);
+            float totalA = clamp(cloudAlpha + haloA, 0.0, 0.98);
+            float3 premulRGB = cloudColor * cloudAlpha + haloTint * haloA;
+            return float4(min(premulRGB, float3(totalA)), totalA);
         }
-
-        // 5. Expanded Reply / Distillation Glass Capsule: Bottom Curved Golden-Lavender Sunrise Aurora!
-        //    (Exact match to siri_detail_6.jpg Bottom-Right & Middle-Left!)
-        if (auroraVis > 0.001) {
-            float archCurve = 0.78 + 0.28 * (u * u) - 0.04 * sin(u * 2.2 - phase * 0.22);
-            float distFloor = max(0.0, archCurve - v);
-            float auroraBand = exp(-(distFloor * distFloor) / (2.0 * 0.34 * 0.34)) * smoothstep(-0.22, 1.02, v);
-            float horizEnv = pow(max(0.0, cos(u * 1.38)), 1.18);
-
-            const float3 warmSunrise  = float3(0.996, 0.720, 0.420); // #FEB86B
-            const float3 softLavender = float3(0.580, 0.650, 1.000); // #94A6FF
-            const float3 skyAqua      = float3(0.427, 0.785, 0.995);
-
-            float sweep = clamp(0.5 + 0.5 * sin(u * 1.8 - phase * 0.18 + 0.35), 0.0, 1.0);
-            float3 auroraColor = mix(warmSunrise, mix(softLavender, skyAqua, 0.42), sweep);
-            float goldenCrest = exp(-pow((v - (0.72 + 0.22 * u * u)) / 0.19, 2.0)) * pow(max(0.0, 1.0 - abs(u + 0.10)), 1.45);
-            auroraColor += warmSunrise * goldenCrest * 0.55;
-
-            additiveLight += auroraColor * auroraBand * horizEnv * 0.76 * auroraVis;
-        }
-
-        // 6. Crisp Fresnel Specular Glass Rim (extra pearlescent in Light Mode for tactile luxury)
-        float rimLine = exp(-pow(abs(sdf) / 0.95, 2.0));
-        float rimTopAlpha = isDark > 0.5 ? 0.10 : 0.24;
-        float rimBottomAlpha = isDark > 0.5 ? 0.62 : 0.78;
-        float rimVertical = mix(rimTopAlpha, rimBottomAlpha, smoothstep(-0.30, 0.92, v));
-        float rimTopGlint = exp(-pow(u / 0.52, 2.0)) * smoothstep(-0.72, -1.0, v) * (isDark > 0.5 ? 0.12 : 0.22);
-        additiveLight += float3(0.92, 0.95, 1.0) * (rimVertical + rimTopGlint) * rimLine;
-
-        // Smooth highlight roll-off on additive optical emission
-        additiveLight = (additiveLight * (1.0 + additiveLight * 0.12)) / (1.0 + additiveLight * 0.55);
-
-        // Compose Premultiplied RGBA: semi-transparent tinted glass + pure luminous emission!
-        // Where additive light is bright white/gold/blue, effective opacity rises naturally to 1.0 so
-        // highlights never look washed-out over bright Light Mode backgrounds!
-        float lightLum = clamp(max(additiveLight.r, max(additiveLight.g, additiveLight.b)), 0.0, 1.0);
-        float interiorA = clamp(glassAlpha + (1.0 - glassAlpha) * lightLum * 0.85, 0.0, 1.0);
-        float3 interiorPremul = clamp(baseTint * glassAlpha + additiveLight, float3(0.0), float3(interiorA));
-
-        float3 finalRGB = mix(outRGB, interiorPremul, insideMask);
-        float finalA = mix(outA, interiorA, insideMask);
-        return float4(finalRGB, finalA);
     }
     """
 }
@@ -580,8 +526,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
     let voice: ScheduleVoiceRecognizer
     let sizeMode: VoiceStageSizeMode
     let stage: VoiceDistillStage
+    let hasLiveTranscript: Bool
     let availableWidth: CGFloat
-    let textRowEstimate: Int
+    let textHeight: CGFloat
     let isVisible: Bool
     let isPressed: Bool
     let dark: Bool
@@ -593,8 +540,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
             voice: voice,
             sizeMode: sizeMode,
             stage: stage,
+            hasLiveTranscript: hasLiveTranscript,
             availableWidth: availableWidth,
-            textRowEstimate: textRowEstimate,
+            textHeight: textHeight,
             isVisible: isVisible,
             isPressed: isPressed,
             dark: dark,
@@ -605,7 +553,8 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView()
-        view.device = MTLCreateSystemDefaultDevice()
+        let cached = SiriMetalPipelineCache.shared.acquire()
+        view.device = cached?.0 ?? MTLCreateSystemDefaultDevice()
         view.isOpaque = false
         view.backgroundColor = .clear
         view.layer.isOpaque = false
@@ -616,7 +565,7 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
         view.enableSetNeedsDisplay = false
         view.isPaused = !isVisible || reduced
         view.isUserInteractionEnabled = false
-        context.coordinator.attach(to: view)
+        context.coordinator.attach(cached: cached)
         view.delegate = context.coordinator
         return view
     }
@@ -627,17 +576,19 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
         let needsStaticRedraw = reduced && (
             c.sizeMode != sizeMode
                 || c.stage != stage
+                || c.hasLiveTranscript != hasLiveTranscript
                 || c.isPressed != isPressed
                 || c.dark != dark
                 || abs(c.availableWidth - availableWidth) > 1
-                || c.textRowEstimate != textRowEstimate
+                || abs(c.textHeight - textHeight) > 1
                 || visibilityChanged
         )
         c.voice = voice
         c.sizeMode = sizeMode
         c.stage = stage
+        c.hasLiveTranscript = hasLiveTranscript
         c.availableWidth = availableWidth
-        c.textRowEstimate = textRowEstimate
+        c.textHeight = textHeight
         c.isVisible = isVisible
         c.isPressed = isPressed
         c.dark = dark
@@ -662,8 +613,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
         var voice: ScheduleVoiceRecognizer
         var sizeMode: VoiceStageSizeMode
         var stage: VoiceDistillStage
+        var hasLiveTranscript: Bool
         var availableWidth: CGFloat
-        var textRowEstimate: Int
+        var textHeight: CGFloat
         var isVisible: Bool
         var isPressed: Bool
         var dark: Bool
@@ -677,8 +629,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
             voice: ScheduleVoiceRecognizer,
             sizeMode: VoiceStageSizeMode,
             stage: VoiceDistillStage,
+            hasLiveTranscript: Bool,
             availableWidth: CGFloat,
-            textRowEstimate: Int,
+            textHeight: CGFloat,
             isVisible: Bool,
             isPressed: Bool,
             dark: Bool,
@@ -688,8 +641,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
             self.voice = voice
             self.sizeMode = sizeMode
             self.stage = stage
+            self.hasLiveTranscript = hasLiveTranscript
             self.availableWidth = availableWidth
-            self.textRowEstimate = textRowEstimate
+            self.textHeight = textHeight
             self.isVisible = isVisible
             self.isPressed = isPressed
             self.dark = dark
@@ -697,29 +651,18 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
             self.engine = engine
         }
 
-        func attach(to view: MTKView) {
-            guard let device = view.device else { return }
-            commandQueue = device.makeCommandQueue()
-            do {
-                let library = try device.makeLibrary(source: SiriOrbMetalSource.source, options: nil)
-                guard let vfn = library.makeFunction(name: "cadenceSiriOrbVertex"),
-                      let ffn = library.makeFunction(name: "cadenceSiriOrbFragment") else {
-                    return
-                }
-                let desc = MTLRenderPipelineDescriptor()
-                desc.vertexFunction = vfn
-                desc.fragmentFunction = ffn
-                desc.colorAttachments[0].pixelFormat = view.colorPixelFormat
-                desc.colorAttachments[0].isBlendingEnabled = false
-                pipelineState = try device.makeRenderPipelineState(descriptor: desc)
-            } catch {
-                pipelineState = nil
-            }
+        func attach(cached: (MTLDevice, MTLCommandQueue, MTLRenderPipelineState)?) {
+            let resolved = cached ?? SiriMetalPipelineCache.shared.acquire()
+            commandQueue = resolved?.1
+            pipelineState = resolved?.2
         }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
         func draw(in view: MTKView) {
+            if pipelineState == nil {
+                attach(cached: nil)
+            }
             guard let pipelineState,
                   let commandQueue,
                   let renderPassDescriptor = view.currentRenderPassDescriptor,
@@ -732,8 +675,9 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
                 to: now,
                 sizeMode: sizeMode,
                 stage: stage,
+                hasLiveTranscript: hasLiveTranscript,
                 availableWidth: availableWidth,
-                textRowEstimate: textRowEstimate,
+                textHeight: textHeight,
                 acoustic: voice.acoustic,
                 isPressed: isPressed,
                 reduced: reduced
@@ -765,8 +709,8 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
                 ),
                 stateParams: SIMD4<Float>(
                     Float(max(0.0, min(1.0, engine.waveVisSpring.value))),
-                    Float(max(0.0, min(1.0, engine.thinkVisSpring.value))),
-                    Float(engine.thinkingClock),
+                    Float(max(0.0, min(1.0, engine.waveFloorMixSpring.value))),
+                    0,
                     Float(max(0.0, min(1.0, engine.listenMixSpring.value)))
                 )
             )
@@ -787,11 +731,12 @@ private struct SiriMetalOrbRepresentable: UIViewRepresentable {
     }
 }
 
-// MARK: - 3. Luminous Chromatic Glowing Dot (Replaces Vertical Typewriter Caret)
+// MARK: - 3. Luminous Chromatic Glowing Dot & CoreText 120Hz Particle-Mist Dissolve Canvas
 
 struct SiriGlowingDot: View {
     let size: CGFloat
     let animated: Bool
+    let dark: Bool
     let reduced: Bool
 
     @State private var pulse = false
@@ -802,8 +747,8 @@ struct SiriGlowingDot: View {
                 .fill(
                     RadialGradient(
                         stops: [
-                            .init(color: Color(red: 0.427, green: 0.733, blue: 0.992).opacity(0.72), location: 0.0),
-                            .init(color: Color(red: 0.996, green: 0.682, blue: 0.424).opacity(0.42), location: 0.52),
+                            .init(color: Color(red: 0.34, green: 0.64, blue: 0.99).opacity(dark ? 0.72 : 0.56), location: 0.0),
+                            .init(color: Color(red: 0.99, green: 0.60, blue: 0.34).opacity(dark ? 0.42 : 0.34), location: 0.54),
                             .init(color: .clear, location: 1.0),
                         ],
                         center: .center,
@@ -811,38 +756,32 @@ struct SiriGlowingDot: View {
                         endRadius: size * 1.55
                     )
                 )
-                .frame(width: size * 3.1, height: size * 3.1)
-                .scaleEffect(animated && !reduced ? (pulse ? 1.24 : 0.88) : 1.0)
+                .frame(width: size * 3.0, height: size * 3.0)
+                .scaleEffect(animated && !reduced ? (pulse ? 1.24 : 0.86) : 1.0)
 
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [
-                            Color.white,
-                            Color(red: 0.88, green: 0.95, blue: 1.0),
-                            Color(red: 0.427, green: 0.733, blue: 0.992),
-                        ],
+                        colors: dark
+                            ? [Color.white, Color(red: 0.86, green: 0.94, blue: 1.0), Color(red: 0.42, green: 0.73, blue: 0.99)]
+                            : [Color.white, Color(red: 0.38, green: 0.66, blue: 0.99), Color(red: 0.31, green: 0.28, blue: 0.92)],
                         center: UnitPoint(x: 0.36, y: 0.34),
                         startRadius: 0,
-                        endRadius: size * 0.64
+                        endRadius: size * 0.66
                     )
                 )
                 .frame(width: size, height: size)
-                .overlay {
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.86), lineWidth: 0.6)
-                }
         }
         .frame(width: size * 1.4, height: size * 1.4)
         .onAppear {
             guard animated && !reduced else { return }
-            withAnimation(.easeInOut(duration: 0.72).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 0.68).repeatForever(autoreverses: true)) {
                 pulse = true
             }
         }
         .onChange(of: animated) { _, active in
             if active && !reduced {
-                withAnimation(.easeInOut(duration: 0.72).repeatForever(autoreverses: true)) {
+                withAnimation(.easeInOut(duration: 0.68).repeatForever(autoreverses: true)) {
                     pulse = true
                 }
             } else {
@@ -852,139 +791,156 @@ struct SiriGlowingDot: View {
     }
 }
 
-// MARK: - 4. Left-Aligned Per-Character Flow Layout Inside the Liquid-Glass Capsule
+struct VoiceGlyphSlot: Equatable {
+    let index: Int
+    let text: String
+    let centerX: CGFloat
+    let centerY: CGFloat
+    let rightX: CGFloat
+}
 
-struct CharacterWrapFlowLayout: Layout {
-    var lineSpacing: CGFloat = 5
-    var centered: Bool = false
+enum VoiceGlyphMeasurer {
+    private static let roundedFont: UIFont = {
+        let base = UIFont.systemFont(ofSize: 18.5, weight: .semibold)
+        if let desc = base.fontDescriptor.withDesign(.rounded) {
+            return UIFont(descriptor: desc, size: 18.5)
+        }
+        return base
+    }()
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? 300
-        let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
-        let totalHeight = rows.reduce(CGFloat(0)) { acc, row in
-            acc + row.height
-        } + CGFloat(max(0, rows.count - 1)) * lineSpacing
-        let maxRowWidth = rows.map(\.width).max() ?? 0
-        return CGSize(width: centered ? min(maxWidth, maxRowWidth) : maxWidth, height: max(26, totalHeight))
-    }
+    static func measure(text: String, maxWidth: CGFloat) -> (slots: [VoiceGlyphSlot], height: CGFloat) {
+        guard !text.isEmpty, maxWidth > 32 else { return ([], 26) }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rows = computeRows(maxWidth: bounds.width, subviews: subviews)
-        var y = bounds.minY
-        for row in rows {
-            var x = centered
-                ? bounds.minX + max(0, (bounds.width - row.width) * 0.5)
-                : bounds.minX
-            for item in row.items {
-                let itemY = y + (row.height - item.size.height) * 0.5
-                subviews[item.index].place(
-                    at: CGPoint(x: x, y: itemY),
-                    proposal: ProposedViewSize(item.size)
-                )
-                x += item.size.width
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 5
+        style.lineBreakMode = .byWordWrapping
+        style.lineBreakStrategy = .standard
+
+        let attr = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: roundedFont,
+                .paragraphStyle: style,
+            ]
+        )
+
+        let framesetter = CTFramesetterCreateWithAttributedString(attr as CFAttributedString)
+        let boxHeight: CGFloat = 600
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: maxWidth, height: boxHeight), transform: nil)
+        let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: attr.length), path, nil)
+
+        guard let lines = CTFrameGetLines(frame) as? [CTLine], !lines.isEmpty else {
+            return ([], 26)
+        }
+
+        var origins = Array(repeating: CGPoint.zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+
+        // Build exact UTF-16 offset table for Swift Character indices
+        var charInfos: [(char: String, utf16Start: Int, utf16End: Int)] = []
+        charInfos.reserveCapacity(text.count)
+        var idx = text.startIndex
+        while idx < text.endIndex {
+            let next = text.index(after: idx)
+            let s16 = idx.utf16Offset(in: text)
+            let e16 = next.utf16Offset(in: text)
+            charInfos.append((String(text[idx..<next]), s16, e16))
+            idx = next
+        }
+
+        var slots: [VoiceGlyphSlot] = []
+        slots.reserveCapacity(charInfos.count)
+        var maxBottomY: CGFloat = 26
+
+        var charCursor = 0
+        for (lineIdx, line) in lines.enumerated() {
+            let range = CTLineGetStringRange(line)
+            let lineEnd16 = range.location + range.length
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            var leading: CGFloat = 0
+            let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+            let baselineY = boxHeight - origins[lineIdx].y
+            let midY = baselineY - (ascent - descent) * 0.42
+            maxBottomY = max(maxBottomY, baselineY + descent + 2)
+
+            while charCursor < charInfos.count && charInfos[charCursor].utf16Start < lineEnd16 {
+                let info = charInfos[charCursor]
+                let x0 = CTLineGetOffsetForStringIndex(line, info.utf16Start, nil)
+                let x1: CGFloat = info.utf16End < lineEnd16
+                    ? CTLineGetOffsetForStringIndex(line, info.utf16End, nil)
+                    : max(x0 + 8, lineWidth)
+                let cx = (x0 + x1) * 0.5
+                slots.append(VoiceGlyphSlot(
+                    index: charCursor,
+                    text: info.char,
+                    centerX: origins[lineIdx].x + cx,
+                    centerY: midY,
+                    rightX: origins[lineIdx].x + x1
+                ))
+                charCursor += 1
             }
-            y += row.height + lineSpacing
         }
-    }
 
-    private struct RowItem {
-        let index: Int
-        let size: CGSize
-    }
-
-    private struct Row {
-        var items: [RowItem] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func computeRows(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-
-        for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
-            if !current.items.isEmpty && current.width + size.width > maxWidth {
-                rows.append(current)
-                current = Row()
-            }
-            current.items.append(RowItem(index: index, size: size))
-            current.width += size.width
-            current.height = max(current.height, size.height)
-        }
-        if !current.items.isEmpty {
-            rows.append(current)
-        }
-        return rows
+        return (slots, max(26, ceil(maxBottomY)))
     }
 }
 
-// MARK: - 5. In-Glass Typography Layer (Dot Typewriter -> Character Dissolve -> Distilled Morph)
-//
-// Rendered directly INSIDE the expanded Liquid-Glass Siri Capsule over the golden-lavender floor aurora,
-// faithfully matching siri_detail_6.jpg!
+@MainActor
+private final class VoiceTextMotionState {
+    var revealCursor: Double = 0
+    var dotX: CGFloat = 6
+    var dotY: CGFloat = 13
+    var dotInitialized = false
+    var dissolveStartTime: TimeInterval? = nil
+    var lastTick: TimeInterval? = nil
 
-private struct InGlassDistillationContentView: View {
-    let rawText: String
-    let visibleCharCount: Int
+    func reset() {
+        revealCursor = 0
+        dotInitialized = false
+        dissolveStartTime = nil
+        lastTick = nil
+    }
+}
+
+private struct FluidVoiceTextCanvas: View {
+    let glyphs: [VoiceGlyphSlot]
+    let textHeight: CGFloat
     let keepMask: [Bool]
     let distilledLines: [String]
     let stage: VoiceDistillStage
+    let dark: Bool
     let reduced: Bool
+    let motion: VoiceTextMotionState
+
+    private var showsStreamCanvas: Bool {
+        switch stage {
+        case .listening, .extracting, .typing, .dissolving: true
+        case .idle, .keyboardInput, .morphing, .saved: false
+        }
+    }
 
     var body: some View {
-        let chars = Array(rawText)
-        let shownCount = min(chars.count, max(0, visibleCharCount))
-
         ZStack(alignment: .leading) {
-            if stage == .typing || stage == .dissolving {
-                CharacterWrapFlowLayout(lineSpacing: 5, centered: false) {
-                    ForEach(0..<shownCount, id: \.self) { idx in
-                        let ch = String(chars[idx])
-                        let isKey = idx < keepMask.count ? keepMask[idx] : true
-                        let dissolvingOut = stage == .dissolving && !isKey
-                        let keyHighlighted = stage == .dissolving && isKey
-                        let driftSeed = Double((idx * 17 + 7) % 11) - 5.0
-                        let driftY = -9.0 - Double((idx * 13) % 11)
+            if showsStreamCanvas {
+                TimelineView(.animation(minimumInterval: 1.0 / 120.0, paused: reduced)) { context in
+                    let now = context.date.timeIntervalSinceReferenceDate
 
-                        Text(ch)
-                            .font(.system(size: 18.5, weight: keyHighlighted ? .bold : .medium, design: .rounded))
-                            .foregroundStyle(
-                                keyHighlighted
-                                    ? Color(red: 0.996, green: 0.840, blue: 0.620)
-                                    : Color.white.opacity(0.95)
-                            )
-                            .opacity(dissolvingOut ? 0.0 : 1.0)
-                            .scaleEffect(dissolvingOut ? 0.60 : (keyHighlighted ? 1.06 : 1.0))
-                            .blur(radius: dissolvingOut && !reduced ? 6.0 : 0.0)
-                            .offset(
-                                x: dissolvingOut && !reduced ? CGFloat(driftSeed * 1.3) : 0,
-                                y: dissolvingOut && !reduced ? CGFloat(driftY) : 0
-                            )
-                            .animation(
-                                reduced
-                                    ? .easeOut(duration: 0.16)
-                                    : .easeOut(duration: 0.50).delay(dissolvingOut ? Double(idx % 9) * 0.022 : 0),
-                                value: stage
-                            )
-                    }
-
-                    // Glowing iridescent dot right at the typing tip (replacing vertical caret)
-                    if stage == .typing {
-                        SiriGlowingDot(size: 9, animated: true, reduced: reduced)
-                            .padding(.leading, 3)
-                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    Canvas { ctx, size in
+                        drawStreamFrame(ctx: ctx, size: size, now: now)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: max(28, textHeight + 8))
                 .transition(.opacity)
             } else if stage == .morphing || stage == .saved {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(distilledLines.enumerated()), id: \.offset) { _, line in
                         HStack(spacing: 9) {
-                            SiriGlowingDot(size: 8.5, animated: stage == .morphing, reduced: reduced)
+                            SiriGlowingDot(size: 8.5, animated: stage == .morphing, dark: dark, reduced: reduced)
                             Text(line)
                                 .font(.system(size: 19, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.white.opacity(0.97))
+                                .foregroundStyle(dark ? Color.white.opacity(0.98) : CadenceStudioPalette.ink)
                                 .lineLimit(2)
                         }
                     }
@@ -994,17 +950,203 @@ private struct InGlassDistillationContentView: View {
                     reduced
                         ? .opacity
                         : .asymmetric(
-                            insertion: .scale(scale: 0.94, anchor: .leading).combined(with: .opacity),
+                            insertion: .scale(scale: 0.93, anchor: .leading).combined(with: .opacity),
                             removal: .opacity
                         )
                 )
             }
         }
-        .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.84), value: stage)
+        .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.85), value: stage)
+    }
+
+    private func drawStreamFrame(ctx: GraphicsContext, size: CGSize, now: TimeInterval) {
+        let dt: Double = {
+            guard let prev = motion.lastTick else { return 1.0 / 120.0 }
+            return min(1.0 / 24.0, max(1.0 / 240.0, now - prev))
+        }()
+        motion.lastTick = now
+
+        let totalCount = Double(glyphs.count)
+        if reduced || stage == .extracting || stage == .dissolving {
+            motion.revealCursor = totalCount
+        } else if motion.revealCursor > totalCount {
+            motion.revealCursor = totalCount
+        } else if motion.revealCursor < totalCount {
+            let backlog = totalCount - motion.revealCursor
+            let speed = min(92.0, 34.0 + backlog * 7.5)
+            motion.revealCursor = min(totalCount, motion.revealCursor + speed * dt)
+        }
+
+        if stage == .dissolving {
+            if motion.dissolveStartTime == nil {
+                motion.dissolveStartTime = now
+            }
+        } else {
+            motion.dissolveStartTime = nil
+        }
+
+        let dissolveElapsed: Double = motion.dissolveStartTime.map { max(0.0, now - $0) } ?? 0.0
+        let maxIdx = min(glyphs.count, Int(ceil(motion.revealCursor)))
+
+        for i in 0..<maxIdx {
+            let slot = glyphs[i]
+            let appearP = reduced ? 1.0 : min(1.0, max(0.0, motion.revealCursor - Double(i)))
+            guard appearP > 0.01 else { continue }
+            let isKey = i < keepMask.count ? keepMask[i] : true
+
+            if stage == .dissolving && !isKey {
+                drawDissolvingGlyph(ctx: ctx, slot: slot, index: i, canvasWidth: size.width, elapsed: dissolveElapsed)
+            } else {
+                drawActiveGlyph(ctx: ctx, slot: slot, appearP: appearP, isKeyGlow: stage == .dissolving && isKey, elapsed: dissolveElapsed)
+            }
+        }
+
+        if (stage == .listening || stage == .extracting || stage == .typing), !glyphs.isEmpty {
+            drawGlidingCursorDot(ctx: ctx, canvasWidth: size.width, now: now, dt: dt)
+        }
+    }
+
+    private func drawDissolvingGlyph(ctx: GraphicsContext, slot: VoiceGlyphSlot, index: Int, canvasWidth: CGFloat, elapsed: Double) {
+        let xNorm = Double(slot.centerX / max(1.0, canvasWidth))
+        let waveDelay = min(0.28, xNorm * 0.24 + Double(index % 5) * 0.015)
+        let p: Double = reduced
+            ? min(1.0, elapsed / 0.20)
+            : min(1.0, max(0.0, (elapsed - waveDelay) / 0.54))
+
+        let charAlpha = pow(max(0.0, 1.0 - p), 1.85)
+        let seedA = Double((index * 19 + 7) % 13) - 6.0
+        let seedB = Double((index * 11 + 3) % 9)
+        let driftX = CGFloat(seedA * 1.6 * p)
+        let driftY = CGFloat(-(12.0 + seedB * 1.8) * pow(p, 1.15))
+
+        if charAlpha > 0.02 {
+            var charCtx = ctx
+            charCtx.opacity = charAlpha
+            let scale = CGFloat(1.0 - 0.36 * p)
+            charCtx.translateBy(x: slot.centerX + driftX, y: slot.centerY + driftY)
+            charCtx.scaleBy(x: scale, y: scale)
+            let baseInk: Color = dark ? Color.white.opacity(0.95) : Color(red: 0.08, green: 0.10, blue: 0.16)
+            let fadeTint: Color = p > 0.25
+                ? (dark ? Color(red: 0.65, green: 0.84, blue: 1.0) : Color(red: 0.34, green: 0.58, blue: 0.96))
+                : baseInk
+            charCtx.draw(
+                Text(slot.text).font(.system(size: 18.5, weight: .semibold, design: .rounded)).foregroundStyle(fadeTint),
+                at: .zero,
+                anchor: .center
+            )
+        }
+
+        guard !reduced, p > 0.04, p < 0.98 else { return }
+        let moteAlpha = sin(p * .pi) * (dark ? 0.78 : 0.62)
+        for m in 0..<3 {
+            let angle = Double((index * 7 + m * 5) % 12) * (.pi / 6.0)
+            let spread = (6.0 + Double(m) * 5.5) * p
+            let mx: CGFloat = slot.centerX + driftX * 0.8 + CGFloat(cos(angle) * spread)
+            let my: CGFloat = slot.centerY + driftY * 1.15 - CGFloat(Double(m) * 4.5 * p)
+            let mr: CGFloat = CGFloat((3.4 - Double(m) * 0.7) * (1.0 - p * 0.45))
+            let mColor: Color = (m % 2 == 0)
+                ? Color(red: 0.427, green: 0.733, blue: 0.992)
+                : Color(red: 0.996, green: 0.640, blue: 0.380)
+            let d = mr * 3.6
+            let mRect = CGRect(x: mx - mr * 1.8, y: my - mr * 1.8, width: d, height: d)
+            ctx.fill(
+                Path(ellipseIn: mRect),
+                with: .radialGradient(
+                    Gradient(colors: [mColor.opacity(moteAlpha), mColor.opacity(0)]),
+                    center: CGPoint(x: mx, y: my),
+                    startRadius: 0,
+                    endRadius: mr * 1.8
+                )
+            )
+        }
+    }
+
+    private func drawActiveGlyph(ctx: GraphicsContext, slot: VoiceGlyphSlot, appearP: Double, isKeyGlow: Bool, elapsed: Double) {
+        let keyP: Double = isKeyGlow ? min(1.0, elapsed / 0.30) : 0.0
+        if isKeyGlow && keyP > 0.02 {
+            let haloR: CGFloat = 17.0
+            let keyHaloColor: Color = dark
+                ? Color(red: 0.996, green: 0.682, blue: 0.424)
+                : Color(red: 0.38, green: 0.44, blue: 0.98)
+            let hRect = CGRect(x: slot.centerX - haloR, y: slot.centerY - haloR, width: haloR * 2, height: haloR * 2)
+            ctx.fill(
+                Path(ellipseIn: hRect),
+                with: .radialGradient(
+                    Gradient(colors: [keyHaloColor.opacity((dark ? 0.34 : 0.20) * keyP), keyHaloColor.opacity(0)]),
+                    center: CGPoint(x: slot.centerX, y: slot.centerY),
+                    startRadius: 0,
+                    endRadius: haloR
+                )
+            )
+        }
+
+        let baseInk: Color = dark ? Color.white.opacity(0.95) : Color(red: 0.08, green: 0.10, blue: 0.16)
+        let keyInk: Color = dark ? Color(red: 1.0, green: 0.85, blue: 0.56) : Color(red: 0.30, green: 0.26, blue: 0.90)
+        let liftY = CGFloat((1.0 - appearP) * 4.0) - CGFloat(keyP * 1.5)
+        let scale = CGFloat(0.88 + 0.12 * appearP + 0.07 * sin(keyP * .pi * 0.5))
+        var charCtx = ctx
+        charCtx.opacity = appearP
+        charCtx.translateBy(x: slot.centerX, y: slot.centerY + liftY)
+        charCtx.scaleBy(x: scale, y: scale)
+        charCtx.draw(
+            Text(slot.text)
+                .font(.system(size: 18.5, weight: isKeyGlow ? .bold : .semibold, design: .rounded))
+                .foregroundStyle(isKeyGlow ? keyInk : baseInk),
+            at: .zero,
+            anchor: .center
+        )
+    }
+
+    private func drawGlidingCursorDot(ctx: GraphicsContext, canvasWidth: CGFloat, now: TimeInterval, dt: Double) {
+        let tipIdx = min(glyphs.count - 1, max(0, Int(floor(max(0, motion.revealCursor - 0.01)))))
+        let tip = glyphs[tipIdx]
+        let targetX = min(canvasWidth - 8, tip.rightX + 8)
+        let targetY = tip.centerY
+
+        if !motion.dotInitialized || reduced {
+            motion.dotX = targetX
+            motion.dotY = targetY
+            motion.dotInitialized = true
+        } else {
+            let followAlpha = CGFloat(1.0 - exp(-dt / 0.032))
+            motion.dotX += (targetX - motion.dotX) * followAlpha
+            motion.dotY += (targetY - motion.dotY) * followAlpha
+        }
+
+        let breath: Double = reduced ? 1.0 : (0.90 + 0.16 * (0.5 + 0.5 * sin(now * 6.2)))
+        let haloR = CGFloat(12.5 * breath)
+        let coreR: CGFloat = 4.4
+        let dotPt = CGPoint(x: motion.dotX, y: motion.dotY)
+
+        ctx.fill(
+            Path(ellipseIn: CGRect(x: dotPt.x - haloR, y: dotPt.y - haloR, width: haloR * 2, height: haloR * 2)),
+            with: .radialGradient(
+                Gradient(colors: [
+                    Color(red: 0.38, green: 0.68, blue: 0.99).opacity(dark ? 0.65 : 0.48),
+                    Color(red: 0.99, green: 0.62, blue: 0.36).opacity(dark ? 0.32 : 0.24),
+                    .clear,
+                ]),
+                center: dotPt,
+                startRadius: 0,
+                endRadius: haloR
+            )
+        )
+        let coreColors: [Color] = dark
+            ? [Color.white, Color(red: 0.45, green: 0.76, blue: 1.0)]
+            : [Color.white, Color(red: 0.34, green: 0.42, blue: 0.96)]
+        ctx.fill(
+            Path(ellipseIn: CGRect(x: dotPt.x - coreR, y: dotPt.y - coreR, width: coreR * 2, height: coreR * 2)),
+            with: .radialGradient(
+                Gradient(colors: coreColors),
+                center: CGPoint(x: dotPt.x - 1.0, y: dotPt.y - 1.0),
+                startRadius: 0,
+                endRadius: coreR * 1.2
+            )
+        )
     }
 }
 
-// MARK: - 6. Single Unified Floating Liquid-Glass Siri Vessel
+// MARK: - 4. Borderless Soft-Boundary Voice Stage View
 
 struct ReminderVoiceStageView: View {
     @Environment(Store.self) private var store
@@ -1020,9 +1162,12 @@ struct ReminderVoiceStageView: View {
     let onCommitted: ([ScheduleAIItemDraft]) -> Void
 
     @State private var orbEngine = SiriOrbPhysicsEngine()
+    @State private var textMotion = VoiceTextMotionState()
     @State private var isOrbPressed = false
     @State private var rawSpokenText = ""
-    @State private var visibleCharCount = 0
+    @State private var cachedGlyphs: [VoiceGlyphSlot] = []
+    @State private var cachedTextHeight: CGFloat = 26
+    @State private var lastMeasuredWidth: CGFloat = 0
     @State private var keepMask: [Bool] = []
     @State private var distilledLines: [String] = []
     @State private var pipelineTask: Task<Void, Never>?
@@ -1030,55 +1175,37 @@ struct ReminderVoiceStageView: View {
     @FocusState private var textFieldFocused: Bool
 
     private var dark: Bool { colorScheme == .dark }
-
-    private var estimatedTextRows: Int {
-        switch stage {
-        case .typing, .dissolving:
-            return max(1, (rawSpokenText.count + 14) / 15)
-        case .morphing, .saved:
-            return max(1, distilledLines.count)
-        default:
-            return 1
-        }
-    }
+    private var hasLiveTranscript: Bool { !rawSpokenText.isEmpty }
 
     var body: some View {
+        let liveSpeechText = voice.transcript
+
         GeometryReader { geo in
             let availW = max(280, geo.size.width)
             let vesselSize = SiriOrbPhysicsEngine.targetVesselSize(
                 stage: stage,
+                hasLiveTranscript: hasLiveTranscript,
                 sizeMode: sizeMode,
                 availableWidth: availW,
-                textRowEstimate: estimatedTextRows
+                textHeight: cachedTextHeight
             )
-            // Generous Metal canvas prevents any shadow or aura clipping during spring morphs
-            let metalW = min(availW, 382)
-            let metalH: CGFloat = 178
+            // Extra generous Metal canvas margin so feathered boundary dissolves to 0.0 alpha with zero rectangular clip!
+            let metalW = availW
+            let metalH: CGFloat = 300
+            let textMaxWidth = max(180, vesselSize.width - (stage == .listening ? 72 : 48))
 
-            VStack(spacing: 4) {
+            VStack(spacing: 0) {
                 Spacer(minLength: 0)
 
                 ZStack {
-                    // 1. Real iOS Translucent Backdrop Blur Layer tucked strictly inside the vessel contour
-                    RoundedRectangle(
-                        cornerRadius: (stage.isThinkingPill || stage.isTextCard) ? min(38, vesselSize.height * 0.5) : vesselSize.height * 0.46,
-                        style: .continuous
-                    )
-                    .fill(.ultraThinMaterial)
-                    .frame(
-                        width: max(20, vesselSize.width - 4),
-                        height: max(20, vesselSize.height - 4)
-                    )
-                    .scaleEffect(isOrbPressed ? 0.94 : 1.0)
-                    .allowsHitTesting(false)
-
-                    // 2. 120Hz Metal GPU Translucent Liquid-Glass, Wave, 0.72x Reflection, 6-Dot Spinner & Aurora
+                    // 1. Borderless 120Hz Soft-Feathered Metal Light Cloud (Zero hard border, zero box clip!)
                     SiriMetalOrbRepresentable(
                         voice: voice,
                         sizeMode: sizeMode,
                         stage: stage,
+                        hasLiveTranscript: hasLiveTranscript,
                         availableWidth: availW,
-                        textRowEstimate: estimatedTextRows,
+                        textHeight: cachedTextHeight,
                         isVisible: isVisible,
                         isPressed: isOrbPressed,
                         dark: dark,
@@ -1088,121 +1215,165 @@ struct ReminderVoiceStageView: View {
                     .frame(width: metalW, height: metalH)
                     .allowsHitTesting(false)
 
-                    // 3. Interactive Hit Surface & In-Vessel Content (Lives INSIDE the exact same glass vessel!)
+                    // 2. Interactive Core & In-Cloud 120Hz Typography
                     ZStack {
-                        if stage == .idle || stage == .listening {
+                        if stage == .idle || (stage == .listening && !hasLiveTranscript) {
                             RoundedRectangle(cornerRadius: vesselSize.height * 0.5, style: .continuous)
                                 .fill(Color.clear)
-                                .frame(width: vesselSize.width + 20, height: vesselSize.height + 16)
+                                .frame(width: vesselSize.width + 24, height: vesselSize.height + 20)
                                 .contentShape(RoundedRectangle(cornerRadius: vesselSize.height * 0.5, style: .continuous))
-                                .gesture(
-                                    DragGesture(minimumDistance: 0)
-                                        .onChanged { _ in
-                                            isOrbPressed = true
-                                        }
-                                        .onEnded { _ in
-                                            let wasPressed = isOrbPressed
-                                            isOrbPressed = false
-                                            guard wasPressed else { return }
-                                            if stage == .idle {
-                                                orbEngine.impulseTap()
-                                                startListening()
-                                            } else if stage == .listening {
-                                                interruptListeningAndProcess()
-                                            }
-                                        }
-                                )
+                                .gesture(orbTapPressGesture)
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityLabel(stage == .listening ? "轻点结束说话" : "语音记事")
                         } else if stage == .keyboardInput {
-                            inGlassKeyboardField(vesselWidth: vesselSize.width)
+                            inCloudKeyboardField()
                                 .frame(width: vesselSize.width, height: vesselSize.height)
                                 .transition(.opacity)
-                        } else if stage == .typing || stage == .dissolving || stage == .morphing || stage == .saved {
-                            InGlassDistillationContentView(
-                                rawText: rawSpokenText,
-                                visibleCharCount: visibleCharCount,
-                                keepMask: keepMask,
-                                distilledLines: distilledLines,
-                                stage: stage,
-                                reduced: reduceMotion
-                            )
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 16)
-                            .frame(width: vesselSize.width, height: vesselSize.height, alignment: .leading)
+                        } else {
+                            ZStack(alignment: .topTrailing) {
+                                FluidVoiceTextCanvas(
+                                    glyphs: cachedGlyphs,
+                                    textHeight: cachedTextHeight,
+                                    keepMask: keepMask,
+                                    distilledLines: distilledLines,
+                                    stage: stage,
+                                    dark: dark,
+                                    reduced: reduceMotion,
+                                    motion: textMotion
+                                )
+                                .padding(.leading, 24)
+                                .padding(.trailing, stage == .listening ? 48 : 24)
+                                .padding(.top, 16)
+                                .padding(.bottom, stage == .listening ? 28 : 16)
+                                .frame(
+                                    width: vesselSize.width,
+                                    height: vesselSize.height,
+                                    alignment: (stage == .morphing || stage == .saved) ? .leading : .topLeading
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+                                .onTapGesture {
+                                    if stage == .listening {
+                                        interruptListeningAndProcess()
+                                    }
+                                }
+
+                                if stage == .listening {
+                                    Button {
+                                        cancelListening()
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(dark ? Color.white.opacity(0.76) : CadenceStudioPalette.secondaryInk)
+                                            .frame(width: 26, height: 26)
+                                            .background(
+                                                (dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06)),
+                                                in: Circle()
+                                            )
+                                    }
+                                    .buttonStyle(CadencePressStyle(scale: 0.90))
+                                    .padding(.top, 14)
+                                    .padding(.trailing, 14)
+                                    .accessibilityLabel("取消语音")
+                                }
+                            }
+                            .frame(width: vesselSize.width, height: vesselSize.height)
                             .transition(.opacity)
                         }
                     }
 
-                    // 4. Discreet Peripheral Controls (Keyboard icon at rest; quiet Cancel X when listening)
-                    if stage == .idle {
-                        HStack {
-                            Spacer()
-                            Button {
-                                openKeyboardCapsule()
-                            } label: {
-                                Image(systemName: "keyboard")
-                                    .font(.system(size: 13.5, weight: .semibold))
-                                    .foregroundStyle(CadenceStudioPalette.secondaryInk)
-                                    .frame(width: 36, height: 36)
-                                    .background(
-                                        Circle()
-                                            .fill(CadenceStudioPalette.stageWell.opacity(dark ? 0.88 : 0.94))
-                                    )
-                                    .overlay {
-                                        Circle().strokeBorder(CadenceStudioPalette.hairline, lineWidth: 0.75)
-                                    }
-                                    .shadow(color: Color.black.opacity(dark ? 0.25 : 0.06), radius: 8, x: 0, y: 3)
-                            }
-                            .buttonStyle(CadencePressStyle(scale: 0.92))
-                            .padding(.trailing, 20)
-                            .accessibilityLabel("键盘输入")
+                    // 3. Orbital Discreet Controls (Coupled smoothly beside the orb instead of stuck to screen wall)
+                    if stage == .idle && sizeMode != .expandedEmpty {
+                        Button {
+                            openKeyboardCapsule()
+                        } label: {
+                            Image(systemName: "keyboard")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.82))
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    Circle()
+                                        .fill(CadenceStudioPalette.stageWell.opacity(dark ? 0.68 : 0.80))
+                                )
+                                .overlay {
+                                    Circle().strokeBorder(CadenceStudioPalette.hairline.opacity(0.68), lineWidth: 0.6)
+                                }
                         }
+                        .buttonStyle(CadencePressStyle(scale: 0.92))
+                        .offset(x: min(availW * 0.5 - 30, vesselSize.width * 0.5 + 34))
+                        .accessibilityLabel("键盘输入")
                         .transition(.opacity)
-                    } else if stage == .listening {
-                        HStack {
-                            Spacer()
-                            Button {
-                                cancelListening()
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(CadenceStudioPalette.secondaryInk)
-                                    .frame(width: 32, height: 32)
-                                    .background(
-                                        Circle()
-                                            .fill(CadenceStudioPalette.stageWell.opacity(dark ? 0.85 : 0.92))
-                                    )
-                                    .overlay {
-                                        Circle().strokeBorder(CadenceStudioPalette.hairline, lineWidth: 0.75)
-                                    }
-                            }
-                            .buttonStyle(CadencePressStyle(scale: 0.90))
-                            .padding(.trailing, 18)
-                            .accessibilityLabel("取消语音")
+                    } else if stage == .listening && !hasLiveTranscript {
+                        Button {
+                            cancelListening()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(CadenceStudioPalette.secondaryInk)
+                                .frame(width: 30, height: 30)
+                                .background(
+                                    Circle()
+                                        .fill(CadenceStudioPalette.stageWell.opacity(dark ? 0.68 : 0.80))
+                                )
+                                .overlay {
+                                    Circle().strokeBorder(CadenceStudioPalette.hairline.opacity(0.68), lineWidth: 0.6)
+                                }
                         }
+                        .buttonStyle(CadencePressStyle(scale: 0.90))
+                        .offset(x: min(availW * 0.5 - 28, vesselSize.width * 0.5 + 30))
+                        .accessibilityLabel("取消语音")
                         .transition(.opacity)
                     }
                 }
                 .frame(width: availW, height: metalH)
+                .onChange(of: textMaxWidth) { _, newW in
+                    if !rawSpokenText.isEmpty && abs(newW - lastMeasuredWidth) > 2 {
+                        remeasureGlyphs(for: rawSpokenText, maxWidth: newW)
+                    }
+                }
 
                 if stage == .idle && sizeMode == .expandedEmpty {
-                    Text("轻点说话")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.78))
-                        .padding(.bottom, 4)
-                        .transition(.opacity)
+                    HStack(spacing: 10) {
+                        Text("轻点说话")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.76))
+                            .onTapGesture {
+                                orbEngine.impulseTap()
+                                startListening()
+                            }
+
+                        Button {
+                            openKeyboardCapsule()
+                        } label: {
+                            Image(systemName: "keyboard")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.78))
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    Circle()
+                                        .fill(CadenceStudioPalette.stageWell.opacity(dark ? 0.65 : 0.78))
+                                )
+                                .overlay {
+                                    Circle().strokeBorder(CadenceStudioPalette.hairline.opacity(0.65), lineWidth: 0.6)
+                                }
+                        }
+                        .buttonStyle(CadencePressStyle(scale: 0.92))
+                        .accessibilityLabel("键盘输入")
+                    }
+                    .offset(y: -48)
+                    .transition(.opacity)
                 }
             }
             .frame(width: availW, height: geo.size.height, alignment: .bottom)
         }
-        .frame(height: sizeMode == .expandedEmpty ? 214 : 182)
+        .frame(height: 300)
         .animation(reduceMotion ? nil : .spring(response: 0.44, dampingFraction: 0.86), value: stage)
+        .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: hasLiveTranscript)
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.86), value: cachedTextHeight)
         .animation(reduceMotion ? nil : .spring(response: 0.44, dampingFraction: 0.86), value: sizeMode)
-        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: isOrbPressed)
         .onAppear {
+            SiriMetalPipelineCache.prewarm()
             voice.onAutoSilenceFinish = { captured in
-                handleCapturedSpeech(captured)
+                handleCapturedSpeech(captured, wasAlreadyStreamedLive: true)
             }
         }
         .onDisappear {
@@ -1211,6 +1382,10 @@ struct ReminderVoiceStageView: View {
             if voice.isListening {
                 voice.cancel()
             }
+        }
+        .onChange(of: liveSpeechText) { _, updated in
+            guard stage == .listening else { return }
+            syncLiveStreamingTranscript(updated)
         }
         .onChange(of: interruptToken) { _, _ in
             if stage == .listening {
@@ -1222,30 +1397,51 @@ struct ReminderVoiceStageView: View {
         .onChange(of: voice.phase) { _, next in
             if case let .error(msg) = next {
                 if stage == .listening {
-                    stage = .idle
+                    resetVesselToIdle()
                 }
                 scheduleStore.showReceipt(msg, tone: .warning)
             } else if case let .permissionDenied(msg) = next {
                 if stage == .listening {
-                    stage = .idle
+                    resetVesselToIdle()
                 }
                 scheduleStore.showReceipt(msg, tone: .warning)
             }
         }
     }
 
-    private func inGlassKeyboardField(vesselWidth: CGFloat) -> some View {
+    private var orbTapPressGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                isOrbPressed = true
+            }
+            .onEnded { _ in
+                let wasPressed = isOrbPressed
+                isOrbPressed = false
+                guard wasPressed else { return }
+                if stage == .idle {
+                    orbEngine.impulseTap()
+                    startListening()
+                } else if stage == .listening {
+                    interruptListeningAndProcess()
+                }
+            }
+    }
+
+    private func inCloudKeyboardField() -> some View {
         let trimmed = typedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fieldInk = dark ? Color.white.opacity(0.96) : CadenceStudioPalette.ink
+        let promptInk = dark ? Color.white.opacity(0.46) : CadenceStudioPalette.secondaryInk.opacity(0.75)
+        let chipBg = dark ? Color.white.opacity(0.12) : Color.black.opacity(0.055)
 
         return HStack(spacing: 10) {
             Button {
                 closeKeyboardCapsule()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.72))
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(dark ? Color.white.opacity(0.74) : CadenceStudioPalette.secondaryInk)
                     .frame(width: 28, height: 28)
-                    .background(Color.white.opacity(0.12), in: Circle())
+                    .background(chipBg, in: Circle())
             }
             .buttonStyle(CadencePressStyle(scale: 0.90))
             .accessibilityLabel("关闭输入")
@@ -1253,11 +1449,11 @@ struct ReminderVoiceStageView: View {
             TextField(
                 "",
                 text: $typedText,
-                prompt: Text("写下要记住的事").foregroundStyle(Color.white.opacity(0.52))
+                prompt: Text("写下要记住的事").foregroundStyle(promptInk)
             )
             .font(.system(size: 16.5, weight: .medium, design: .rounded))
-            .foregroundStyle(Color.white.opacity(0.96))
-            .tint(Color(red: 0.427, green: 0.733, blue: 0.992))
+            .foregroundStyle(fieldInk)
+            .tint(CadenceStudioPalette.violetAdaptive)
             .focused($textFieldFocused)
             .submitLabel(.done)
             .onSubmit {
@@ -1269,26 +1465,51 @@ struct ReminderVoiceStageView: View {
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(trimmed.isEmpty ? Color.white.opacity(0.38) : Color(red: 0.08, green: 0.10, blue: 0.15))
+                    .foregroundStyle(
+                        trimmed.isEmpty
+                            ? (dark ? Color.white.opacity(0.35) : CadenceStudioPalette.secondaryInk.opacity(0.5))
+                            : CadenceStudioPalette.ctaInk
+                    )
                     .frame(width: 32, height: 32)
                     .background(
-                        trimmed.isEmpty
-                            ? Color.white.opacity(0.12)
-                            : Color.white.opacity(0.95),
+                        trimmed.isEmpty ? chipBg : CadenceStudioPalette.ctaFill,
                         in: Circle()
                     )
             }
             .buttonStyle(CadencePressStyle(scale: 0.90))
             .disabled(trimmed.isEmpty)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 18)
     }
 
-    // MARK: - Actions & Continuous Vessel Choreography
+    // MARK: - Live Real-Time Speech Streaming & Dissolve Choreography
+
+    private func remeasureGlyphs(for text: String, maxWidth: CGFloat? = nil) {
+        let effectiveWidth: CGFloat = {
+            if let maxWidth, maxWidth > 40 { return maxWidth }
+            if lastMeasuredWidth > 40 { return lastMeasuredWidth }
+            return 276
+        }()
+        lastMeasuredWidth = effectiveWidth
+        let result = VoiceGlyphMeasurer.measure(text: text, maxWidth: effectiveWidth)
+        cachedGlyphs = result.slots
+        cachedTextHeight = result.height
+    }
+
+    private func syncLiveStreamingTranscript(_ raw: String) {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+
+        rawSpokenText = cleaned
+        let widthHint = lastMeasuredWidth > 40 ? lastMeasuredWidth : 262
+        remeasureGlyphs(for: cleaned, maxWidth: widthHint)
+        keepMask = Array(repeating: true, count: cachedGlyphs.count)
+    }
 
     private func openKeyboardCapsule() {
         pipelineTask?.cancel()
         store.playHaptic(.selection)
+        textMotion.reset()
         stage = .keyboardInput
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
             textFieldFocused = true
@@ -1299,18 +1520,31 @@ struct ReminderVoiceStageView: View {
         store.playHaptic(.soft)
         textFieldFocused = false
         typedText = ""
-        stage = .idle
+        resetVesselToIdle()
     }
 
     private func startListening() {
         pipelineTask?.cancel()
         textFieldFocused = false
+        rawSpokenText = ""
+        cachedGlyphs = []
+        cachedTextHeight = 26
+        keepMask = []
+        distilledLines = []
+        textMotion.reset()
         store.playHaptic(.press)
+
+        // Optimistic frame-0 opening bloom so there is zero tap latency while audio hardware spins up in background!
+        stage = .listening
 
         Task {
             let started = await voice.startListening()
-            if started {
-                stage = .listening
+            if !started {
+                if stage == .listening {
+                    resetVesselToIdle()
+                }
+            } else if !voice.transcript.isEmpty {
+                syncLiveStreamingTranscript(voice.transcript)
             }
         }
     }
@@ -1319,19 +1553,20 @@ struct ReminderVoiceStageView: View {
         pipelineTask?.cancel()
         store.playHaptic(.soft)
         voice.cancel()
-        stage = .idle
+        resetVesselToIdle()
     }
 
     func interruptListeningAndProcess() {
         guard stage == .listening else { return }
         let captured = voice.finishAndCaptureTranscript()
-        if captured.isEmpty {
+        let finalSpeech = captured.isEmpty ? rawSpokenText.trimmingCharacters(in: .whitespacesAndNewlines) : captured
+        if finalSpeech.isEmpty {
             store.playHaptic(.soft)
             voice.resetToIdle()
-            stage = .idle
+            resetVesselToIdle()
             return
         }
-        handleCapturedSpeech(captured)
+        handleCapturedSpeech(finalSpeech, wasAlreadyStreamedLive: true)
     }
 
     private func submitTypedSentence() {
@@ -1339,13 +1574,23 @@ struct ReminderVoiceStageView: View {
         guard !trimmed.isEmpty else { return }
         typedText = ""
         textFieldFocused = false
-        handleCapturedSpeech(trimmed, skipThinkingPill: true)
+        handleCapturedSpeech(trimmed, wasAlreadyStreamedLive: false)
     }
 
-    private func handleCapturedSpeech(_ rawText: String, skipThinkingPill: Bool = false) {
+    private func resetVesselToIdle() {
+        stage = .idle
+        rawSpokenText = ""
+        cachedGlyphs = []
+        cachedTextHeight = 26
+        keepMask = []
+        distilledLines = []
+        textMotion.reset()
+    }
+
+    private func handleCapturedSpeech(_ rawText: String, wasAlreadyStreamedLive: Bool) {
         let cleaned = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else {
-            stage = .idle
+            resetVesselToIdle()
             return
         }
 
@@ -1353,35 +1598,24 @@ struct ReminderVoiceStageView: View {
         store.playHaptic(.selection)
 
         let activeModel = try? store.aiSettings()
-        let chars = Array(cleaned)
 
         pipelineTask = Task { @MainActor in
             async let parsedDraftsTask = scheduleStore.parseVoiceReminder(cleaned, model: activeModel)
 
-            // Phase 1: Smoothly morph into the horizontal thinking pill with left-anchored 6-dot spinner
-            if !skipThinkingPill {
-                stage = .collapsingToDot
-                try? await Task.sleep(for: .milliseconds(reduceMotion ? 80 : 420))
-                guard !Task.isCancelled else { return }
-            }
-
-            // Phase 2: Vessel smoothly opens into the aurora glass capsule; glowing dot types the transcript inside
             rawSpokenText = cleaned
-            keepMask = Array(repeating: true, count: chars.count)
+            remeasureGlyphs(for: cleaned, maxWidth: lastMeasuredWidth > 40 ? lastMeasuredWidth : 284)
+            keepMask = Array(repeating: true, count: cachedGlyphs.count)
             distilledLines = []
-            visibleCharCount = 0
-            stage = .typing
 
-            if reduceMotion {
-                visibleCharCount = chars.count
-                try? await Task.sleep(for: .milliseconds(220))
+            if wasAlreadyStreamedLive {
+                stage = .extracting
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 200))
             } else {
-                let stepMs = max(14, min(28, 680 / max(1, chars.count)))
-                for count in 1...chars.count {
-                    guard !Task.isCancelled else { return }
-                    visibleCharCount = count
-                    try? await Task.sleep(for: .milliseconds(stepMs))
-                }
+                textMotion.reset()
+                stage = .typing
+                let charCount = max(1, cachedGlyphs.count)
+                let streamDurationMs = reduceMotion ? 180 : min(720, max(240, charCount * 22))
+                try? await Task.sleep(for: .milliseconds(streamDurationMs))
             }
             guard !Task.isCancelled else { return }
 
@@ -1418,19 +1652,18 @@ struct ReminderVoiceStageView: View {
                 )
             }
 
-            // Phase 3: Redundant words dissolve inside the glass while key info glows warm gold
+            // Particle-mist character dissolve: excess words evaporate into floating motes while key words glow
             store.playHaptic(.soft)
             stage = .dissolving
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 260 : 650))
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 260 : 840))
             guard !Task.isCancelled else { return }
 
-            // Phase 4: Surviving key info morphs smoothly into final natural phrase inside the aurora glass
+            // Surviving key info condenses into final natural reminder
             store.playHaptic(.submit)
             stage = .morphing
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 360 : 660))
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 340 : 660))
             guard !Task.isCancelled else { return }
 
-            // Phase 5: Commit reminder & glide glass capsule cleanly back into the resting pebble
             let count = await scheduleStore.commitDistilledReminders(effectiveDrafts)
             guard !Task.isCancelled else { return }
 
@@ -1438,16 +1671,12 @@ struct ReminderVoiceStageView: View {
                 store.playHaptic(.success)
                 onCommitted(effectiveDrafts)
                 stage = .saved
-                try? await Task.sleep(for: .milliseconds(reduceMotion ? 380 : 640))
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 360 : 620))
             }
             guard !Task.isCancelled else { return }
 
             voice.resetToIdle()
-            stage = .idle
-            rawSpokenText = ""
-            visibleCharCount = 0
-            keepMask = []
-            distilledLines = []
+            resetVesselToIdle()
         }
     }
 }

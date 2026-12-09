@@ -350,12 +350,17 @@ final class ScheduleVoiceRecognizer {
 
     var phase: Phase = .idle
     var transcript: String = ""
-    var audioLevel: CGFloat = 0
-    var acoustic: VoiceAcousticFrame = .zero
+    @ObservationIgnored var audioLevel: CGFloat = 0
+    @ObservationIgnored var acoustic: VoiceAcousticFrame = .zero
 
     var isListening: Bool {
         phase == .listening || phase == .preparing
     }
+
+    nonisolated private static let audioHardwareQueue = DispatchQueue(
+        label: "cn.cadence.voice.audio-hardware",
+        qos: .userInitiated
+    )
 
     @ObservationIgnored var onAutoSilenceFinish: (@MainActor (String) -> Void)?
     @ObservationIgnored private var audioEngine: AVAudioEngine?
@@ -386,44 +391,64 @@ final class ScheduleVoiceRecognizer {
         let token = UUID()
         sessionToken = token
 
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.taskHint = .dictation
+        if recognizer.supportsOnDeviceRecognition {
+            request.requiresOnDeviceRecognition = true
+        }
 
-            let engine = AVAudioEngine()
-            let inputNode = engine.inputNode
-            let recordingFormat = inputNode.outputFormat(forBus: 0)
-            guard recordingFormat.sampleRate > 0, recordingFormat.channelCount > 0 else {
-                try? session.setActive(false, options: .notifyOthersOnDeactivation)
-                phase = .error("未检测到可用麦克风")
-                return false
-            }
+        let weakBox = WeakVoiceBox(self)
 
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.shouldReportPartialResults = true
-            request.taskHint = .dictation
-            if recognizer.supportsOnDeviceRecognition {
-                request.requiresOnDeviceRecognition = true
-            }
+        // Spin up AVAudioSession + AVAudioEngine completely off MainActor so the 120Hz opening spring never hitches!
+        let startupResult: Result<AVAudioEngine, Error> = await withCheckedContinuation { continuation in
+            Self.audioHardwareQueue.async {
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+                    try session.setActive(true, options: .notifyOthersOnDeactivation)
 
-            audioEngine = engine
-            recognitionRequest = request
+                    let engine = AVAudioEngine()
+                    let inputNode = engine.inputNode
+                    let recordingFormat = inputNode.outputFormat(forBus: 0)
+                    guard recordingFormat.sampleRate > 0, recordingFormat.channelCount > 0 else {
+                        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                        throw NSError(domain: "CadenceVoice", code: -2, userInfo: [NSLocalizedDescriptionKey: "未检测到可用麦克风"])
+                    }
 
-            let weakBox = WeakVoiceBox(self)
-            let sampleRate = Float(recordingFormat.sampleRate)
-            inputNode.removeTap(onBus: 0)
-            inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
-                request.append(buffer)
-                let frame = Self.computeAcousticFrame(buffer, sampleRate: sampleRate)
-                Task { @MainActor in
-                    weakBox.target?.ingestAcousticFrame(frame, token: token)
+                    let sampleRate = Float(recordingFormat.sampleRate)
+                    inputNode.removeTap(onBus: 0)
+                    inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
+                        request.append(buffer)
+                        let now = ProcessInfo.processInfo.systemUptime
+                        guard weakBox.shouldDispatchMeter(at: now) else { return }
+                        let frame = Self.computeAcousticFrame(buffer, sampleRate: sampleRate)
+                        Task { @MainActor in
+                            weakBox.target?.ingestAcousticFrame(frame, token: token)
+                        }
+                    }
+
+                    engine.prepare()
+                    try engine.start()
+                    continuation.resume(returning: .success(engine))
+                } catch {
+                    continuation.resume(returning: .failure(error))
                 }
             }
+        }
 
-            engine.prepare()
-            try engine.start()
+        // Guard against user cancelling while hardware was spinning up
+        guard sessionToken == token else {
+            if case let .success(orphanEngine) = startupResult {
+                Self.teardownHardwareAsync(engine: orphanEngine)
+            }
+            return false
+        }
 
+        switch startupResult {
+        case let .success(engine):
+            audioEngine = engine
+            recognitionRequest = request
             phase = .listening
             lastVoiceActivityUptime = ProcessInfo.processInfo.systemUptime
             startSilenceWatcher(token: token)
@@ -453,11 +478,11 @@ final class ScheduleVoiceRecognizer {
                     }
                 }
             }
-
             return true
-        } catch {
+
+        case let .failure(error):
             stopAudioPipeline(clearTranscript: false)
-            phase = .error("无法启动语音：\(error.localizedDescription)")
+            phase = .error(error.localizedDescription)
             return false
         }
     }
@@ -487,7 +512,7 @@ final class ScheduleVoiceRecognizer {
                 let trimmed = self.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard trimmed.count >= 2 else { continue }
                 let silentFor = ProcessInfo.processInfo.systemUptime - self.lastVoiceActivityUptime
-                if silentFor >= 1.45 {
+                if silentFor >= 1.28 {
                     let captured = self.finishAndCaptureTranscript()
                     if !captured.isEmpty {
                         self.onAutoSilenceFinish?(captured)
@@ -502,10 +527,8 @@ final class ScheduleVoiceRecognizer {
         silenceWatchTask?.cancel()
         silenceWatchTask = nil
         sessionToken = UUID()
-        if let engine = audioEngine {
-            engine.stop()
-            engine.inputNode.removeTap(onBus: 0)
-        }
+
+        let oldEngine = audioEngine
         audioEngine = nil
         recognitionRequest?.endAudio()
         recognitionRequest = nil
@@ -517,7 +540,17 @@ final class ScheduleVoiceRecognizer {
         if clearTranscript {
             transcript = ""
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.teardownHardwareAsync(engine: oldEngine)
+    }
+
+    nonisolated private static func teardownHardwareAsync(engine: AVAudioEngine?) {
+        audioHardwareQueue.async {
+            if let engine {
+                engine.stop()
+                engine.inputNode.removeTap(onBus: 0)
+            }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     private func ingestAcousticFrame(_ raw: VoiceAcousticFrame, token: UUID) {
@@ -548,7 +581,7 @@ final class ScheduleVoiceRecognizer {
         )
         acoustic = next
         audioLevel = next.level
-        if next.level > 0.16 {
+        if next.level > 0.36 || nextPulse > 0.26 {
             lastVoiceActivityUptime = now
         }
     }
@@ -623,7 +656,15 @@ final class ScheduleVoiceRecognizer {
 
 private final class WeakVoiceBox: @unchecked Sendable {
     weak var target: ScheduleVoiceRecognizer?
+    private var lastDispatchUptime: TimeInterval = 0
+
     init(_ target: ScheduleVoiceRecognizer) {
         self.target = target
+    }
+
+    func shouldDispatchMeter(at now: TimeInterval) -> Bool {
+        guard now - lastDispatchUptime >= 0.026 else { return false }
+        lastDispatchUptime = now
+        return true
     }
 }

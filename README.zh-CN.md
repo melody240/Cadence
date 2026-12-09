@@ -10,7 +10,7 @@
     <a href="README.ko.md">한국어</a>
   </p>
   <p>
-    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-4A42F5?style=flat-square" alt="Release v1.0.0" /></a>
+    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.1-4A42F5?style=flat-square" alt="Release v1.0.1" /></a>
     <img src="https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20watchOS%2010%2B-181C24?style=flat-square" alt="iOS 17+ | watchOS 10+" />
     <img src="https://img.shields.io/badge/Built%20with-SwiftUI-10B981?style=flat-square" alt="SwiftUI" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT License" /></a>
@@ -25,7 +25,7 @@
 
 Cadence 是一款专注健康追踪与日程提醒的开源应用。它直接连接 Apple「健康」、「日历」与「提醒事项」，将跑步数据、睡眠恢复、日常压力与每日安排汇集在一处，让身体状态和一天节奏一目了然。
 
-目前先发布 **iOS 与 watchOS（`v1.0.0`）** 原生版本。后续将陆续支持 **macOS、Windows、Android、鸿蒙与 Web**，把同样的使用体验带到更多设备。
+目前先发布 **iOS 与 watchOS（`v1.0.1`）** 原生版本。后续将陆续支持 **macOS、Windows、Android、鸿蒙与 Web**，把同样的使用体验带到更多设备。
 
 ## 界面预览
 
@@ -80,7 +80,7 @@ Cadence 是一款专注健康追踪与日程提醒的开源应用。它直接连
 
 | 平台 | 当前状态 | 说明 |
 | --- | --- | --- |
-| **iOS & watchOS** | 已发布 `v1.0.0` | SwiftUI 原生客户端，详见 [`ios/`](ios/) |
+| **iOS & watchOS** | 已发布 `v1.0.1` | SwiftUI 原生客户端，详见 [`ios/`](ios/) |
 | **macOS** | 规划中 | 桌面端日程管理与健康趋势回顾 |
 | **Windows** | 规划中 | 桌面端日程与提醒客户端 |
 | **Android** | 规划中 | 原生移动端与穿戴设备健康数据适配 |

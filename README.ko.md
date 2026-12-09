@@ -10,7 +10,7 @@
     <strong>한국어</strong>
   </p>
   <p>
-    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-4A42F5?style=flat-square" alt="Release v1.0.0" /></a>
+    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.1-4A42F5?style=flat-square" alt="Release v1.0.1" /></a>
     <img src="https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20watchOS%2010%2B-181C24?style=flat-square" alt="iOS 17+ | watchOS 10+" />
     <img src="https://img.shields.io/badge/Built%20with-SwiftUI-10B981?style=flat-square" alt="SwiftUI" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT License" /></a>
@@ -25,7 +25,7 @@
 
 Cadence는 건강 기록과 일정 관리에 집중한 오픈소스 앱입니다. Apple 건강, 캘린더, 미리 알림과 직접 연동해 러닝, 수면 및 회복, 일일 스트레스, 오늘의 일정을 하나의 간결하고 정돈된 화면으로 보여줍니다.
 
-먼저 네이티브 **iOS 및 watchOS(`v1.0.0`)** 버전을 공개합니다. 이후 **macOS, Windows, Android, HarmonyOS, Web** 클라이언트를 순차적으로 선보여 여러 기기에서 일관된 경험을 이어갈 예정입니다.
+먼저 네이티브 **iOS 및 watchOS(`v1.0.1`)** 버전을 공개합니다. 이후 **macOS, Windows, Android, HarmonyOS, Web** 클라이언트를 순차적으로 선보여 여러 기기에서 일관된 경험을 이어갈 예정입니다.
 
 ## 화면 미리보기
 
@@ -80,7 +80,7 @@ Cadence는 건강 기록과 일정 관리에 집중한 오픈소스 앱입니다
 
 | 플랫폼 | 상태 | 설명 |
 | --- | --- | --- |
-| **iOS & watchOS** | 출시됨 (`v1.0.0`) | SwiftUI 네이티브 클라이언트 ([`ios/`](ios/)) |
+| **iOS & watchOS** | 출시됨 (`v1.0.1`) | SwiftUI 네이티브 클라이언트 ([`ios/`](ios/)) |
 | **macOS** | 예정 | 데스크톱 일정 관리 및 건강 추세 확인 |
 | **Windows** | 예정 | 데스크톱 일정 및 미리 알림 클라이언트 |
 | **Android** | 예정 | 네이티브 모바일 클라이언트 및 웨어러블 건강 데이터 지원 |

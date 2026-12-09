@@ -10,7 +10,7 @@
     <a href="README.ko.md">한국어</a>
   </p>
   <p>
-    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-4A42F5?style=flat-square" alt="Release v1.0.0" /></a>
+    <a href="https://github.com/melody240/Cadence/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.1-4A42F5?style=flat-square" alt="Release v1.0.1" /></a>
     <img src="https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20watchOS%2010%2B-181C24?style=flat-square" alt="iOS 17+ | watchOS 10+" />
     <img src="https://img.shields.io/badge/Built%20with-SwiftUI-10B981?style=flat-square" alt="SwiftUI" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT License" /></a>
@@ -25,7 +25,7 @@
 
 Cadence is an open-source app for health tracking and daily scheduling. By integrating directly with Apple Health, Calendar, and Reminders, it brings running metrics, sleep recovery, physiological stress, and your schedule into one clear, focused interface.
 
-The native **iOS and watchOS (`v1.0.0`)** release is open-source today. Dedicated **macOS, Windows, Android, HarmonyOS, and Web** clients are planned to bring the same experience across every device you use.
+The native **iOS and watchOS (`v1.0.1`)** release is open-source today. Dedicated **macOS, Windows, Android, HarmonyOS, and Web** clients are planned to bring the same experience across every device you use.
 
 ## Preview
 
@@ -80,7 +80,7 @@ Your health and schedule data stays on your device by default.
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| **iOS & watchOS** | Released (`v1.0.0`) | Native SwiftUI client, available in [`ios/`](ios/) |
+| **iOS & watchOS** | Released (`v1.0.1`) | Native SwiftUI client, available in [`ios/`](ios/) |
 | **macOS** | Planned | Desktop scheduling and health trends overview |
 | **Windows** | Planned | Desktop calendar and reminders client |
 | **Android** | Planned | Native mobile client with wearable health integration |
