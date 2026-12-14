@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import NaturalLanguage
 
 // MARK: - Direct Exam Source Loader (english-exam.lazynote.cn)
@@ -19,6 +20,38 @@ private final class ExamSourceRedirectDelegate: NSObject, URLSessionTaskDelegate
             return
         }
         completionHandler(request)
+    }
+}
+
+/// Only complete source material is cached. Scores are recomputed after launch.
+struct CarefulReadingCache: Sendable {
+    private let directory: URL
+
+    init(root: URL = .cachesDirectory) {
+        directory = root.appendingPathComponent("Cadence-CET6-Reading-v1", isDirectory: true)
+    }
+
+    private func file(for id: String) -> URL {
+        let name = SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(name).appendingPathExtension("json")
+    }
+
+    func load(for id: String) -> ExamDetail? {
+        guard let data = try? Data(contentsOf: file(for: id)),
+              let detail = try? JSONDecoder().decode(ExamDetail.self, from: data),
+              CarefulReadingScorer.canCache(detail) else { return nil }
+        return detail
+    }
+
+    func save(_ detail: ExamDetail, for id: String) throws {
+        guard CarefulReadingScorer.canCache(detail) else { return }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(detail).write(to: file(for: id), options: [.atomic, .completeFileProtection])
+    }
+
+    func clear() throws {
+        do { try FileManager.default.removeItem(at: directory) }
+        catch let error as CocoaError where error.code == .fileNoSuchFile { return }
     }
 }
 

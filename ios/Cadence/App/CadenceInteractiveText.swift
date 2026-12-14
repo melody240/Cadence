@@ -81,10 +81,12 @@ struct CadenceReadableText: View {
     var highlightedTerms: [String] = []
     var allowSentenceStudy = true
     var customTapWord: ((Token) -> Void)? = nil
+    var maximumLines = 0
 
     var body: some View {
         CadenceInteractiveText(
             text: text,
+            maximumLines: maximumLines,
             fontTextStyle: fontTextStyle,
             useSerif: useSerif,
             lineSpacing: lineSpacing,
@@ -124,6 +126,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let text: String
+    let maximumLines: Int
     let fontTextStyle: UIFont.TextStyle
     let useSerif: Bool
     let lineSpacing: CGFloat
@@ -141,6 +144,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
 
     fileprivate struct StyleKey: Equatable {
         let text: String
+        let maximumLines: Int
         let fontTextStyle: UIFont.TextStyle
         let useSerif: Bool
         let lineSpacing: CGFloat
@@ -204,6 +208,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
 
         let key = StyleKey(
             text: text,
+            maximumLines: maximumLines,
             fontTextStyle: fontTextStyle,
             useSerif: useSerif,
             lineSpacing: lineSpacing,
@@ -216,7 +221,10 @@ private struct CadenceInteractiveText: UIViewRepresentable {
         )
         guard coordinator.styleKey != key else { return }
         coordinator.styleKey = key
-        coordinator.tokens = Grammar.tokens(in: text)
+        view.textContainer.maximumNumberOfLines = maximumLines
+        view.textContainer.lineBreakMode = maximumLines > 0 ? .byTruncatingTail : .byWordWrapping
+        coordinator.cancelPendingTap()
+        coordinator.tokens = Grammar.lookupTokens(in: text)
 
         let baseFont = UIFont.preferredFont(forTextStyle: fontTextStyle, compatibleWith: view.traitCollection)
         let resolvedFont: UIFont = if useSerif, let serif = baseFont.fontDescriptor.withDesign(.serif) {
@@ -352,7 +360,6 @@ private struct CadenceInteractiveText: UIViewRepresentable {
                     }
                 }
                 clearSelection(in: view)
-                return
             }
 
             let now = CACurrentMediaTime()
@@ -366,11 +373,10 @@ private struct CadenceInteractiveText: UIViewRepresentable {
                 return
             }
 
+            cancelPendingTap()
+            guard let token = wordToken(at: point, in: view) else { lastTapTime = 0; return }
             lastTapTime = now
             lastTapPoint = point
-            guard !Self.isEnclosingScrollActive(view), let token = wordToken(at: point, in: view) else { return }
-
-            cancelPendingTap()
             let work = DispatchWorkItem { [weak self, weak view] in
                 guard let self, let view, view.window != nil,
                       view.selectedRange.length == 0,
@@ -378,7 +384,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
                 self.owner.onTapWord(token)
             }
             pendingTap = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.19, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
         }
 
         private static func isEnclosingScrollActive(_ view: UIView) -> Bool {
@@ -483,9 +489,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
                 return nil
             }
             let offset = view.offset(from: view.beginningOfDocument, to: charRange.start)
-            return tokens.first { token in
-                Grammar.isWord(token.text) && offset >= token.start && offset < token.end
-            }
+            return Grammar.lookupToken(at: offset, in: tokens)
         }
 
         private func currentSelectionText(in view: UITextView?) -> String {
@@ -509,7 +513,7 @@ private struct CadenceInteractiveText: UIViewRepresentable {
 
         private func menuActions(for text: String, in view: UITextView?) -> [UIAction] {
             var actions: [UIAction] = []
-            if owner.allowSentenceStudy {
+            if owner.allowSentenceStudy && text.range(of: "[A-Za-z]", options: .regularExpression) != nil {
                 actions.append(UIAction(title: "句子精读", image: UIImage(systemName: "sparkles")) { [weak self, weak view] _ in
                     guard let self else { return }
                     let study = self.owner.onStudySentence
@@ -519,16 +523,16 @@ private struct CadenceInteractiveText: UIViewRepresentable {
                     }
                 })
             }
-            actions.append(UIAction(title: "复制此句", image: UIImage(systemName: "doc.on.doc")) { [weak self, weak view] _ in
+            actions.append(UIAction(title: "复制所选内容", image: UIImage(systemName: "doc.on.doc")) { [weak self, weak view] _ in
                 self?.clearSelection(in: view)
                 self?.owner.onCopySentence(text)
             })
-            if Grammar.isWord(text) {
+            if Grammar.lookupTokens(in: text).first?.text == text {
                 let selectedLocation = view?.selectedRange.location ?? 0
                 let matchedToken = tokens.first {
                     Grammar.key($0.text) == Grammar.key(text) && abs($0.start - selectedLocation) <= 4
                 } ?? Token(id: -1, text: text, start: selectedLocation, end: selectedLocation + text.utf16.count)
-                actions.append(UIAction(title: "语境查词", image: UIImage(systemName: "character.book.closed")) { [weak self, weak view] _ in
+                actions.append(UIAction(title: "查词", image: UIImage(systemName: "character.book.closed")) { [weak self, weak view] _ in
                     self?.clearSelection(in: view)
                     self?.owner.onTapWord(matchedToken)
                 })

@@ -104,6 +104,53 @@ enum Grammar {
         return context(in: source, range: range, wordOffset: offset)
     }
 
+    // Keep lookup separate from the parser's token IDs, including in bilingual explanations.
+    private static let lookupPattern = try! NSRegularExpression(
+        pattern: #"[\p{Latin}\p{M}]+(?:['’‐‑-][\p{Latin}\p{M}]+)*"#
+    )
+
+    static func lookupTokens(in source: String) -> [Token] {
+        let text = source as NSString
+        return lookupPattern.matches(in: source, range: NSRange(location: 0, length: text.length))
+            .enumerated().map { id, match in
+                Token(id: id, text: text.substring(with: match.range), start: match.range.location, end: NSMaxRange(match.range))
+            }
+    }
+
+    static func lookupToken(at offset: Int, in tokens: [Token]) -> Token? {
+        var low = 0, high = tokens.count
+        while low < high {
+            let mid = (low + high) / 2
+            let token = tokens[mid]
+            if offset < token.start { high = mid }
+            else if offset >= token.end { low = mid + 1 }
+            else { return token }
+        }
+        return nil
+    }
+
+    static func localDefinition(_ word: String) -> Definition? {
+        let library = Library.shared
+        var form = key(word).replacingOccurrences(of: "‑", with: "-").replacingOccurrences(of: "‐", with: "-")
+        if form.hasSuffix("'s") { form.removeLast(2) }
+        guard !form.isEmpty else { return nil }
+        let entries = library.coreEntries(form)
+        if let match = entries.first(where: { key($0.word) == form }) ?? (entries.count == 1 ? entries.first : nil),
+           let meaning = match.meaning, !meaning.isEmpty {
+            return Definition(word: match.word, meaning: meaning)
+        }
+        if let meaning = library.rawStudyGloss(for: form), !meaning.isEmpty {
+            return Definition(word: form, meaning: meaning)
+        }
+        guard isWord(form) else { return nil }
+        let tagger = NLTagger(tagSchemes: [.lemma])
+        tagger.string = form
+        tagger.setLanguage(.english, range: form.startIndex..<form.endIndex)
+        guard let lemma = tagger.tag(at: form.startIndex, unit: .word, scheme: .lemma).0?.rawValue,
+              let meaning = library.rawStudyGloss(for: lemma), !meaning.isEmpty else { return nil }
+        return Definition(word: lemma, meaning: meaning)
+    }
+
     static func wordSelection(
         for token: Token,
         in source: String,
@@ -113,8 +160,7 @@ enum Grammar {
         knownInPlan: Bool = false,
         libraryReady: Bool
     ) -> WordSelection {
-        let entries = libraryReady ? Library.shared.coreEntries(token.text) : []
-        let entry = entries.first { key($0.word) == key(token.text) } ?? (entries.count == 1 ? entries.first : nil)
+        let entry = libraryReady ? localDefinition(token.text) : nil
         let (sentence, reading) = context(in: source, offset: token.start)
         let sentenceTranslation = (sentence == clean(source) || sentence == source) ? translation : nil
         let resolvedDefinition = (definition?.meaning.isEmpty == false ? definition?.meaning : nil) ?? entry?.meaning
@@ -206,5 +252,33 @@ enum Grammar {
             }
         }
         return custom.map { ($0, true) } + standard.map { ($0, false) }
+    }
+}
+
+/// Translate dictionary metadata without changing the source text or the underlying exam IDs.
+enum StudyChinese {
+    private static let parts = [
+        "n": "名词", "noun": "名词", "v": "动词", "verb": "动词", "vt": "及物动词", "vi": "不及物动词",
+        "a": "形容词", "adj": "形容词", "adjective": "形容词", "ad": "副词", "adv": "副词", "adverb": "副词",
+        "prep": "介词", "preposition": "介词", "pron": "代词", "pronoun": "代词", "art": "冠词",
+        "conj": "连词", "conjunction": "连词", "num": "数词", "aux": "助动词", "int": "感叹词",
+        "det": "限定词", "phrase": "短语", "abbr": "缩写", "pl": "复数", "modal": "情态动词"
+    ]
+
+    static func part(_ raw: String) -> String {
+        raw.components(separatedBy: CharacterSet(charactersIn: "/、,，")).map {
+            let label = Grammar.clean($0)
+            return parts[label.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))] ?? label
+        }.joined(separator: "、")
+    }
+
+    static func meaning(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "\\r", with: "；")
+            .components(separatedBy: CharacterSet(charactersIn: "\r\n;；"))
+            .map(Grammar.clean).filter { !$0.isEmpty }.map { segment in
+                guard let dot = segment.firstIndex(of: "."),
+                      let label = parts[String(segment[..<dot]).lowercased()] else { return segment }
+                return label + "  " + Grammar.clean(String(segment[segment.index(after: dot)...]))
+            }.joined(separator: "；")
     }
 }

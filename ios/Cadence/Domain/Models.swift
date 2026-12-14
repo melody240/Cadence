@@ -189,6 +189,32 @@ enum ExamCategory: String, Codable, CaseIterable, Hashable, Identifiable, Sendab
     }
 }
 
+enum EnglishRoute: Hashable {
+    case paper(ExamHit)
+    case sentence
+    case article
+    case stubborn
+}
+
+/// Keep catalog identifiers only. No duplicate material, search text or credentials.
+struct ExamShelf: Codable, Equatable {
+    private(set) var recent: [String] = []
+    private(set) var bookmarks: [String] = []
+
+    mutating func visit(_ id: String) {
+        recent.removeAll { $0 == id }
+        recent.insert(id, at: 0)
+        if recent.count > 12 { recent.removeLast() }
+    }
+
+    mutating func toggleBookmark(_ id: String) {
+        if let index = bookmarks.firstIndex(of: id) { bookmarks.remove(at: index) }
+        else { bookmarks.insert(id, at: 0) }
+    }
+
+    mutating func clearRecent() { recent.removeAll() }
+}
+
 struct ExamHit: Decodable, Hashable, Identifiable, Sendable {
     let id, title, kind, hints: String
     let category: ExamCategory
@@ -247,8 +273,31 @@ struct ExamHit: Decodable, Hashable, Identifiable, Sendable {
             guard parts.count == 3, let month = Int(parts[1]) else { return year > 0 ? "\(year) 年" : id }
             return "\(parts[0]) 年 \(month) 月 · 第 \(parts[2]) 套"
         case .kaoyan1, .kaoyan2:
-            return year > 0 ? "\(year) 年 · \(category.title)" : category.title
+            return year > 0 ? "\(year) 年" : ""
         }
+    }
+
+    var readingIndex: Int? {
+        guard kind == "仔细阅读" || kind == "阅读理解" else { return nil }
+        return id.split(separator: "/").last?.split(separator: "-").last.flatMap { Int($0) } ?? 1
+    }
+
+    var sectionLabel: String {
+        if let readingIndex { return "\(kind) · 第 \(readingIndex) 篇" }
+        if kind == "听力" {
+            let code = id.split(separator: "/").last?.split(separator: "-") ?? []
+            if code.count >= 3 {
+                let part = code[2].uppercased()
+                let index = code.count > 3 ? Int(code[3]) ?? 1 : 1
+                return "听力 · \(part) 节 · 第 \(index) 篇"
+            }
+        }
+        return kind
+    }
+
+    var displayHeadline: String {
+        if title.isEmpty || (title.hasPrefix(String(year)) && title.contains("真题")) { return sectionLabel }
+        return title
     }
 
     var source: URL? {
@@ -260,14 +309,14 @@ struct ExamHit: Decodable, Hashable, Identifiable, Sendable {
     }
 }
 
-struct ExamDetail: Decodable {
-    struct BankItem: Decodable, Identifiable {
+struct ExamDetail: Codable {
+    struct BankItem: Codable, Identifiable {
         var id: String { letter }
         let letter, word: String
         let partsOfSpeech: [String]
     }
 
-    struct Review: Decodable {
+    struct Review: Codable {
         let label, text, url: String
     }
 
@@ -281,8 +330,8 @@ struct ExamDetail: Decodable {
     let expectedQuestionCount: Int?
 }
 
-struct ExamQuestion: Decodable, Identifiable {
-    struct Notes: Decodable {
+struct ExamQuestion: Codable, Identifiable {
+    struct Notes: Codable {
         let meaning, focus, quote, translation: String
     }
 
@@ -295,9 +344,9 @@ struct ExamQuestion: Decodable, Identifiable {
     let location: ExamLocation?
 }
 
-struct ExamLocation: Decodable, Equatable {
-    struct Evidence: Decodable, Identifiable, Equatable {
-        struct Span: Decodable, Equatable, Hashable {
+struct ExamLocation: Codable, Equatable {
+    struct Evidence: Codable, Identifiable, Equatable {
+        struct Span: Codable, Equatable, Hashable {
             let start, end: Int
         }
 
@@ -315,9 +364,15 @@ struct ExamLocation: Decodable, Equatable {
             paragraph = try pair.decode(Int.self)
             spans = try pair.decode([Span].self)
         }
+
+        func encode(to encoder: Encoder) throws {
+            var pair = encoder.unkeyedContainer()
+            try pair.encode(paragraph)
+            try pair.encode(spans)
+        }
     }
 
-    struct Source: Decodable, Equatable {
+    struct Source: Codable, Equatable {
         let label, url: String
     }
 
@@ -326,8 +381,8 @@ struct ExamLocation: Decodable, Equatable {
     let source: Source?
 }
 
-struct StudyVocabulary: Decodable {
-    struct Item: Decodable {
+struct StudyVocabulary: Codable {
+    struct Item: Codable {
         let term, meaning, reason, example: String
         let paragraph: Int
         let rewrite: String?

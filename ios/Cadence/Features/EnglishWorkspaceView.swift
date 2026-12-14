@@ -1,103 +1,119 @@
 import SwiftUI
 
+enum StudyPaper {
+    static let canvas = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.065, green: 0.078, blue: 0.078, alpha: 1)
+            : UIColor(red: 0.977, green: 0.976, blue: 0.960, alpha: 1)
+    })
+    static let ink = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.44, green: 0.85, blue: 0.75, alpha: 1)
+            : UIColor(red: 0.01, green: 0.38, blue: 0.32, alpha: 1)
+    })
+}
+
 struct EnglishWorkspaceView: View {
     @Environment(Store.self) private var store
-    @Environment(\.cadenceReduceMotion) private var reduceMotion
-    @State private var visitedModules: Set<EnglishModule> = [.sentence]
-    @State private var sentenceResetToken = 0
-    @State private var articleResetToken = 0
-    @State private var examsResetToken = 0
-
     let openModelSettings: () -> Void
     let openMemoSettings: () -> Void
 
-    private var activeTheme: CadenceModuleTheme {
-        .forEnglishModule(store.state.englishModule)
+    var body: some View {
+        ExamSearchView(openSettings: openModelSettings)
+            .navigationTitle("查题")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Button { store.englishPath.append(.sentence) } label: {
+                            Label("句子精读", systemImage: EnglishModule.sentence.systemImage)
+                        }
+                        Button { store.englishPath.append(.article) } label: {
+                            Label("文章生词", systemImage: EnglishModule.article.systemImage)
+                        }
+                        Button { store.englishPath.append(.stubborn) } label: {
+                            Label("顽固词复习", systemImage: "rectangle.stack")
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "books.vertical")
+                            Text("学习工具")
+                        }
+                        .font(.subheadline.weight(.medium)).foregroundStyle(StudyPaper.ink)
+                    }
+                    .accessibilityIdentifier("english.tools")
+                }
+            }
+            .navigationDestination(for: EnglishRoute.self) { route in
+                switch route {
+                case let .paper(hit):
+                    ExamDetailView(hit: hit).environment(\.cadenceTheme, .exams)
+                case .sentence:
+                    SentenceView(openSettings: openModelSettings)
+                        .navigationTitle("句子精读").navigationBarTitleDisplayMode(.inline)
+                        .environment(\.cadenceTheme, .sentence)
+                case .article:
+                    ArticleView(openSettings: openMemoSettings)
+                        .navigationTitle("文章生词").navigationBarTitleDisplayMode(.inline)
+                        .environment(\.cadenceTheme, .article)
+                case .stubborn:
+                    StubbornWordsView(openSettings: openMemoSettings)
+                }
+            }
     }
+}
 
-    private var activeIndex: Int {
-        EnglishModule.allCases.firstIndex(of: store.state.englishModule) ?? 0
-    }
+private struct StubbornWordsView: View {
+    @Environment(Store.self) private var store
+    @State private var playing = false
+    @State private var palette = 0
+    let openSettings: () -> Void
 
     var body: some View {
-        @Bindable var store = store
-        ZStack {
-            if visitedModules.contains(.sentence) {
-                SentenceView(openSettings: openModelSettings, resetToken: sentenceResetToken)
-                    .environment(\.cadenceTheme, .sentence)
-                    .tint(CadenceModuleTheme.sentence.tint)
-                    .studioWarmLayer(
-                        isActive: store.state.englishModule == .sentence,
-                        index: 0,
-                        activeIndex: activeIndex,
-                        reduced: reduceMotion
-                    )
-            }
-
-            if visitedModules.contains(.article) {
-                ArticleView(openSettings: openMemoSettings, resetToken: articleResetToken)
-                    .environment(\.cadenceTheme, .article)
-                    .tint(CadenceModuleTheme.article.tint)
-                    .studioWarmLayer(
-                        isActive: store.state.englishModule == .article,
-                        index: 1,
-                        activeIndex: activeIndex,
-                        reduced: reduceMotion
-                    )
-            }
-
-            if visitedModules.contains(.exams) {
-                ExamSearchView(openSettings: openModelSettings, resetToken: examsResetToken)
-                    .environment(\.cadenceTheme, .exams)
-                    .tint(CadenceModuleTheme.exams.tint)
-                    .studioWarmLayer(
-                        isActive: store.state.englishModule == .exams,
-                        index: 2,
-                        activeIndex: activeIndex,
-                        reduced: reduceMotion
-                    )
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CadenceStudioPalette.canvas.ignoresSafeArea())
-        .navigationTitle(store.state.englishModule.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            CadenceStudioTopSwitcher(
-                options: EnglishModule.allCases,
-                selection: $store.state.englishModule,
-                title: \.title,
-                systemImage: \.systemImage,
-                identifierPrefix: "english.module"
-            )
-            .cadenceLaunchChrome()
-        }
-        .onAppear {
-            visitedModules.insert(store.state.englishModule)
-        }
-        .onChange(of: store.state.englishModule) { _, next in
-            visitedModules.insert(next)
-            bumpResetToken(for: next)
-        }
-        .onChange(of: store.englishTabResetToken) { _, _ in
-            // Gentle reset: preserve exam detail reading progress; otherwise land on Sentence Study at top.
-            guard store.englishExamPath.isEmpty else { return }
-            if store.state.englishModule != .sentence {
-                store.state.englishModule = .sentence
+        let words = store.stubbornItems
+        Group {
+            if words.isEmpty {
+                ContentUnavailableView {
+                    Label("暂无顽固词", systemImage: "rectangle.stack")
+                } description: {
+                    EmptyView()
+                } actions: {
+                    if store.memoToken.isEmpty {
+                        Button("连接墨墨", action: openSettings)
+                    } else {
+                        Button("重新读取") { Task { await store.refreshStubbornShowcaseWords() } }
+                    }
+                }
+            } else if playing {
+                CadenceKineticStage(items: words, active: store.state.rootTab == .english && store.activeWord == nil,
+                                    paletteIndex: $palette, onSelect: lookup)
+                    .background(CadenceKineticBackdrop(paletteIndex: palette, inKineticMode: true))
             } else {
-                visitedModules.insert(.sentence)
-                bumpResetToken(for: .sentence)
+                List(words) { word in
+                    Button { lookup(word) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(word.title).font(.system(.title3, design: .serif).weight(.medium))
+                            if !word.subtitle.isEmpty { Text(StudyChinese.meaning(word.subtitle)).font(.subheadline).foregroundStyle(.secondary) }
+                        }.padding(.vertical, 6)
+                    }.buttonStyle(.plain)
+                }
+                .listStyle(.plain)
+                .refreshable { await store.refreshStubbornShowcaseWords() }
             }
         }
-        .environment(\.cadenceTheme, activeTheme)
-        .tint(activeTheme.tint)
+        .background(StudyPaper.canvas)
+        .navigationTitle("顽固词").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !words.isEmpty {
+                Button(playing ? "列表" : "轮播") { playing.toggle() }
+            }
+        }
     }
 
-    private func bumpResetToken(for module: EnglishModule) {
-        switch module {
-        case .sentence: sentenceResetToken &+= 1
-        case .article: articleResetToken &+= 1
-        case .exams: examsResetToken &+= 1
-        }
+    private func lookup(_ word: CadenceKineticItem) {
+        store.openWord(WordSelection(form: word.title, lemma: word.title,
+                                    definition: word.subtitle.isEmpty ? nil : word.subtitle,
+                                    sentence: "", origin: "Cadence · 顽固词", translation: nil,
+                                    reading: nil, knownInPlan: true))
     }
 }

@@ -169,15 +169,14 @@ struct WorkspaceView: View {
             settings = nil
             store.dismissWordLookup()
             store.state.rootTab = tab
-            store.triggerTabReset(for: tab)
+            if tab != .english { store.triggerTabReset(for: tab) }
             store.playHaptic(.selection)
         })) {
-            NavigationStack(path: $store.englishExamPath) {
+            NavigationStack(path: $store.englishPath) {
                 EnglishWorkspaceView(
                     openModelSettings: { showSettings(.model) },
                     openMemoSettings: { showSettings(.memo) }
                 )
-                .navigationDestination(for: ExamHit.self) { ExamDetailView(hit: $0) }
                 .toolbar { settingsButton(theme: .forEnglishModule(store.state.englishModule)) }
             }
             .environment(\.cadenceTheme, .forEnglishModule(store.state.englishModule))
@@ -217,6 +216,8 @@ struct WorkspaceView: View {
                         WordView(selection: nextSelection)
                     }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
             .tint(activeTheme.tint)
             .environment(\.cadenceTheme, activeTheme)
             .environment(\.cadenceReduceMotion, reduceMotion)
@@ -972,7 +973,8 @@ struct CadenceModuleTheme: Equatable {
     }
 
     var tint: Color {
-        Color(uiColor: UIColor { traits in
+        if id == .sentence || id == .article || id == .exams { return StudyPaper.ink }
+        return Color(uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark
                 ? CadenceStudioPalette.cobaltIndigoDarkUI // #818CF8
                 : CadenceStudioPalette.cobaltIndigoLightUI // #4F46E5
@@ -980,7 +982,8 @@ struct CadenceModuleTheme: Equatable {
     }
 
     var tintSoft: Color {
-        Color(uiColor: UIColor { traits in
+        if id == .sentence || id == .article || id == .exams { return tint.opacity(0.11) }
+        return Color(uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark
                 ? CadenceStudioPalette.cobaltIndigoDarkUI.withAlphaComponent(0.20)
                 : CadenceStudioPalette.cobaltIndigoLightUI.withAlphaComponent(0.10)
@@ -2906,116 +2909,58 @@ struct DraftEditor: View {
     var onSubmit: (() -> Void)? = nil
 
     var body: some View {
-        HStack(alignment: .center, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let onBook {
-                Button {
-                    store.playHaptic(.press)
-                    onBook()
-                } label: {
-                    CadenceMorphIcon(
-                        bookActive ? .bookOpen : .bookClosed,
-                        size: 15.5,
-                        strokeWidth: 1.85,
-                        spring: .snappy
-                    )
-                    .foregroundStyle(bookActive ? theme.tint : Color.secondary)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Circle())
-                }
-                .buttonStyle(CadencePressStyle(scale: 0.90))
-                .accessibilityLabel("切换词本")
+                Button(action: onBook) {
+                    HStack {
+                        Image(systemName: bookActive ? "book.fill" : "book")
+                        Text(store.book.title).lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.font(.subheadline).frame(minHeight: 44)
+                }.accessibilityLabel("切换词本，\(store.book.title)")
+                Divider()
             }
-
             TextField(prompt, text: $text, axis: .vertical)
-                .font(.system(.body, design: .serif))
-                .lineLimit(1...maxLines)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .accessibilityLabel(title)
-                .focused(editorFocus)
+                .font(.system(.title3, design: .serif))
+                .lineLimit(4...maxLines)
+                .lineSpacing(5)
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                .accessibilityLabel(title).focused(editorFocus)
                 .onSubmit { onSubmit?() }
-
-            HStack(spacing: 4) {
-                Button {
-                    store.playHaptic(.press)
-                    onImage()
-                } label: {
-                    CadenceMorphIcon(.viewfinder, size: 15.5, strokeWidth: 1.8, spring: .snappy)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(CadencePressStyle(scale: 0.90))
-                .accessibilityLabel("图片取字")
-
-                if let onTextFile {
-                    Button {
-                        store.playHaptic(.press)
-                        onTextFile()
-                    } label: {
-                        CadenceMorphIcon(.filePlus, size: 15.5, strokeWidth: 1.8, spring: .snappy)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 30, height: 30)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(CadencePressStyle(scale: 0.90))
-                    .accessibilityLabel("导入文件")
-                }
-
-                PasteButton(payloadType: String.self) { items in
-                    guard let pasted = items.first else { return }
-                    text = [Grammar.clean(text), pasted].filter { !$0.isEmpty }.joined(separator: "\n")
-                    store.playHaptic(.copy)
-                }
-                .labelStyle(.iconOnly)
-                .controlSize(.mini)
-                .buttonBorderShape(.circle)
-                .tint(theme.subtleCard)
-                .accessibilityLabel("粘贴文字")
-
-                if !text.isEmpty {
-                    Button(role: .destructive) {
-                        text = ""
-                        store.playHaptic(.delete)
-                    } label: {
-                        CadenceMorphIcon(.xmarkCircle, size: 16, strokeWidth: 1.75, spring: .snappy)
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(CadencePressStyle(scale: 0.90))
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
-                    .accessibilityLabel("清空\(title)")
-                }
+            Divider()
+            ViewThatFits(in: .horizontal) {
+                actions
+                actions.labelStyle(.iconOnly)
             }
-            .animation(reduceMotion ? nil : CadenceMotion.snappy, value: text.isEmpty)
         }
-        .padding(.leading, onBook == nil ? 14 : 8)
-        .padding(.trailing, 8)
-        .padding(.vertical, 7)
-        .frame(minHeight: 46)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onTapGesture {
-            if !disabled { editorFocus.wrappedValue = true }
-        }
-        .background(
-            CadenceStudioPalette.stageWell,
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .padding(.horizontal, 16).padding(.top, onBook == nil ? 16 : 6).padding(.bottom, 6)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    editorFocus.wrappedValue ? CadenceStudioPalette.violetAdaptive.opacity(0.75) : CadenceStudioPalette.hairline,
-                    lineWidth: editorFocus.wrappedValue ? 1.25 : 0.85
-                )
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(editorFocus.wrappedValue ? theme.tint : Color(uiColor: .separator), lineWidth: 1)
         }
-        .anchorPreference(key: CadenceComposerAnchorKey.self, value: .bounds) { anchor in
-            visible ? anchor : nil
-        }
+        .anchorPreference(key: CadenceComposerAnchorKey.self, value: .bounds) { visible ? $0 : nil }
         .disabled(disabled)
-        .onChange(of: editorFocus.wrappedValue) { _, focused in
-            store.playHaptic(focused ? .press : .soft)
-        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 12) {
+            PasteButton(payloadType: String.self) { items in
+                text = ([Grammar.clean(text)] + items).filter { !$0.isEmpty }.joined(separator: "\n")
+                store.playHaptic(.copy)
+            }.buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+            Button(action: onImage) { Label("图片", systemImage: "text.viewfinder").frame(minWidth: 44, minHeight: 44) }
+            if let onTextFile {
+                Button(action: onTextFile) { Label("文件", systemImage: "folder").frame(minWidth: 44, minHeight: 44) }
+            }
+            Spacer(minLength: 0)
+            if !text.isEmpty {
+                Button { text = ""; store.playHaptic(.delete) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44)
+                }.accessibilityLabel("清空\(title)")
+            }
+        }.font(.subheadline).lineLimit(1)
     }
 }
 

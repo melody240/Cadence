@@ -237,7 +237,7 @@ extension Client {
               !question.answer.isEmpty, !question.stem.isEmpty || !question.reason.isEmpty || !(question.notes?.quote.isEmpty ?? true) else {
             throw ClientError.rejected("来源暂缺可核对的题目和答案。", nil, nil)
         }
-        let evidence = Self.evidence(for: question, in: source.paragraphs)
+        let evidence = question.evidence(in: source.paragraphs)
         let overview = question.location?.status == "overview"
         let canExplain = overview || !evidence.isEmpty
         let letters = Set(question.options.compactMap { option -> String? in
@@ -272,12 +272,62 @@ extension Client {
                           reason: canExplain ? draftReason : "", trap: canExplain ? draftTrap : "", optionMeanings: meanings)
     }
 
+    /// A personal connection is mandatory. This endpoint returns prose only.
+    func explainReadingDifficulty(_ source: ExamDetail, numbers: [Int], using model: ModelConnection) async throws -> String {
+        struct Draft: Decodable {
+            struct Item: Decodable {
+                let no: Int
+                let quote, explanation: String
+            }
+            let items: [Item]
+        }
+        guard !model.apiKey.isEmpty else { throw ClientError.invalidConnection }
+        guard source.kind == "仔细阅读", source.answersStatus == "ready", (1...2).contains(numbers.count),
+              Set(numbers).count == numbers.count else { throw ClientError.invalidResponse }
+        var contexts: [Int: [String]] = [:]
+        let input: [[String: Any]] = try numbers.map { number in
+            guard let question = source.questions.first(where: { $0.no == number }) else { throw ClientError.invalidResponse }
+            let excerpts = question.location?.status == "located" ? question.evidence(in: source.paragraphs).flatMap { $0 } : []
+            let context = excerpts.isEmpty ? source.paragraphs : excerpts
+            contexts[number] = context
+            return ["no": number, "stem": question.stem, "answer": question.answer,
+                    "options": question.options, "context": context]
+        }
+        let result: Draft = try await completion(
+            model, prompt: """
+            逐题解释六级仔细阅读的难点。按给定答案，从该题 context 原样摘录一小段连续英文作 quote，
+            用一两句中文说明改写、推断或最容易混淆的选项具体错在哪里。不要重新评级、给分或输出星级。
+            每道输入题恰好一次，只返回 JSON {"items":[{"no":题号,"quote":"原文短语","explanation":"难点解释"}]}。
+            """, input: input, limit: 900, timeout: 45
+        )
+        guard result.items.count == numbers.count else { throw ClientError.invalidResponse }
+        return try numbers.map { number in
+            guard let item = result.items.first(where: { $0.no == number }),
+                  let quote = Self.text(item.quote, upTo: 320),
+                  contexts[number]?.contains(where: { $0.contains(quote) }) == true,
+                  let explanation = Self.text(item.explanation, upTo: 360),
+                  explanation.range(of: #"[★☆]|星级|[一二三四五1-5]\s*星"#, options: .regularExpression) == nil else {
+                throw ClientError.invalidResponse
+            }
+            return "第 \(number) 题 · “\(quote)”\n\(explanation)"
+        }.joined(separator: "\n\n")
+    }
+
     func examRating(_ source: ExamDetail, id: String, using model: ModelConnection?) async throws -> Rating {
-        guard let model else { return try await post(.exams, .init(action: "analysis", id: id, ratingOnly: true)) }
+        if CarefulReadingScorer.supports(category: ExamCategory.infer(from: id), kind: source.kind) {
+            return Rating(rating: CarefulReadingScorer.rate(source))
+        }
         let insufficient = Rating(rating: ExamRating(level: "证据不足", reason: "可核对的原文、题目或答案材料不足，暂无法评定本篇难度。",
                                                      numbers: [], dimensions: nil, metrics: nil, source: "rules"))
         let objective = Self.assessObjectiveDifficulty(source)
         guard objective.sufficient else { return insufficient }
+        guard let model else {
+            return Rating(rating: ExamRating(
+                level: objective.baselineLevel,
+                reason: "本地评级覆盖 \(objective.eligibleQuestions.count) 道题。",
+                numbers: [], dimensions: objective.dimensions, metrics: objective.metrics, source: "rules"
+            ))
+        }
         let questions = objective.eligibleQuestions
         let validNumbers = Set(questions.map(\.no))
 
@@ -290,7 +340,7 @@ extension Client {
                 "options": $0.options,
                 "reason": $0.reason,
                 "trap": $0.trap,
-                "evidence": Self.evidence(for: $0, in: source.paragraphs)
+                "evidence": $0.evidence(in: source.paragraphs)
             ]
             if let status = $0.location?.status {
                 item["scope"] = status
@@ -638,20 +688,7 @@ private extension Client {
         return forms
     }
 
-    static func evidence(for question: ExamQuestion, in paragraphs: [String]) -> [[String]] {
-        (question.location?.paragraphs ?? []).compactMap { entry in
-            guard entry.paragraph > 0, paragraphs.indices.contains(entry.paragraph - 1) else { return nil }
-            let paragraph = paragraphs[entry.paragraph - 1] as NSString
-            if entry.spans.isEmpty { return [paragraph as String] }
-            let excerpts = entry.spans.compactMap { span -> String? in
-                guard span.start >= 0, span.end > span.start, span.end <= paragraph.length else { return nil }
-                return paragraph.substring(with: NSRange(location: span.start, length: span.end - span.start))
-            }
-            return excerpts.isEmpty ? nil : excerpts
-        }
-    }
-
-    static let difficultyLevels = ["容易", "较易", "中等", "偏难", "很难"]
+    static let difficultyLevels = ExamLanguage.levels
 
     static func normalizeDifficultyLevel(_ raw: String?) -> String? {
         guard let raw else { return nil }
@@ -672,16 +709,6 @@ private extension Client {
 
     static func clamp(_ value: Double, min lower: Double, max upper: Double) -> Double {
         Swift.max(lower, Swift.min(upper, value))
-    }
-
-    static func scoreToDifficultyLevel(_ score: Int) -> String {
-        switch score {
-        case ..<30: "容易"
-        case ..<45: "较易"
-        case ..<62: "中等"
-        case ..<78: "偏难"
-        default: "很难"
-        }
     }
 
     static func difficultyLevelToScore(_ level: String) -> Double {
@@ -756,52 +783,6 @@ private extension Client {
         return ParsedModelRating(level: level, reason: reason, numbers: cappedNumbers, dimensions: dimensions)
     }
 
-    private static let stopWords: Set<String> = Set(
-        ("the a an is are was were be been being am do does did have has had will would shall should can could may might must ought " +
-         "of in on at to for with by from as into about like through after over between out against during without before under around among " +
-         "that this these those it its they their them we our us you your he his she her him which who whom whose what when where why how " +
-         "not no nor but and or so if than then also more most much many some any all both each every few such very too only just even well " +
-         "here there up down off away back while because since although though whether however therefore thus still yet already ever never " +
-         "often always usually sometimes again once other another same new one two three four five first last say said says make made makes " +
-         "take took taken go went gone get got see saw come came know knew think thought give gave find found tell told ask asked work works " +
-         "seem seems feel feels try tries leave left call called people way ways day days year years time times man men woman women child children " +
-         "world life part number case point group fact problem thing things").split(separator: " ").map(String.init)
-    )
-
-    private static func cleanExamEnglish(_ text: String) -> String {
-        text.replacingOccurrences(of: #"[（(][^a-zA-Z]*[\u3400-\u9fff][^）)]*[）)]"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: "’", with: "'")
-            .replacingOccurrences(of: "‘", with: "'")
-            .replacingOccurrences(of: "‐", with: "-")
-            .replacingOccurrences(of: "‑", with: "-")
-            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func contentTokens(in text: String) -> [String] {
-        let cleaned = cleanExamEnglish(text)
-        let tokenizer = NLTokenizer(unit: .word)
-        tokenizer.string = cleaned
-        tokenizer.setLanguage(.english)
-        var out: [String] = []
-        tokenizer.enumerateTokens(in: cleaned.startIndex..<cleaned.endIndex) { range, _ in
-            let token = cleaned[range].lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "'"))
-            guard token.count > 2,
-                  token.unicodeScalars.allSatisfy({ ($0.value >= 97 && $0.value <= 122) || $0 == "-" || $0 == "'" }),
-                  !stopWords.contains(token) else { return true }
-            out.append(token)
-            return true
-        }
-        return out
-    }
-
-    private static func tokenOverlapRatio(_ source: [String], in target: Set<String>) -> Double {
-        let unique = Set(source)
-        guard !unique.isEmpty else { return 0 }
-        let hits = unique.reduce(0) { $0 + (target.contains($1) ? 1 : 0) }
-        return Double(hits) / Double(unique.count)
-    }
-
     private static func answerLetter(of answer: String) -> String? {
         let cleaned = Grammar.clean(answer).uppercased()
         guard let first = cleaned.first, first >= "A", first <= "Z" else { return nil }
@@ -819,75 +800,20 @@ private extension Client {
             ?? expectedByKind[source.kind]
             ?? (source.kind == "听力" && eligible.count >= 2 ? eligible.count : nil)
 
-        let cleanedParagraphs = source.paragraphs.map(cleanExamEnglish).filter { !$0.isEmpty }
-        let fullText = cleanedParagraphs.joined(separator: " ")
-
-        let wordTokenizer = NLTokenizer(unit: .word)
-        wordTokenizer.string = fullText
-        wordTokenizer.setLanguage(.english)
-        var allWordCount = 0
-        wordTokenizer.enumerateTokens(in: fullText.startIndex..<fullText.endIndex) { range, _ in
-            if fullText[range].range(of: "[A-Za-z]", options: .regularExpression) != nil {
-                allWordCount += 1
-            }
-            return true
-        }
-
-        let sentenceTokenizer = NLTokenizer(unit: .sentence)
-        sentenceTokenizer.setLanguage(.english)
-        var sentenceLengths: [Int] = []
-        for para in cleanedParagraphs {
-            sentenceTokenizer.string = para
-            sentenceTokenizer.enumerateTokens(in: para.startIndex..<para.endIndex) { range, _ in
-                let segment = String(para[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-                let words = segment.split { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "-") }
-                if words.count >= 3 {
-                    sentenceLengths.append(words.count)
-                }
-                return true
-            }
-        }
-        let sentenceCount = sentenceLengths.count
-        let avgSentenceWords = sentenceCount > 0 ? Double(sentenceLengths.reduce(0, +)) / Double(sentenceCount) : 0
-        let longSentenceRatio = sentenceCount > 0 ? Double(sentenceLengths.filter { $0 >= 25 }.count) / Double(sentenceCount) : 0
-
-        let clauseCueRegex = try? NSRegularExpression(
-            pattern: #"[,;:]|\b(?:which|although|though|whereas|while|despite|unless|whether|because|since|whose|whom|provided|notwithstanding)\b"#,
-            options: .caseInsensitive
-        )
-        let clauseCueCount = clauseCueRegex?.numberOfMatches(in: fullText, range: NSRange(location: 0, length: (fullText as NSString).length)) ?? 0
-        let clauseDensity = sentenceCount > 0 ? Double(clauseCueCount) / Double(sentenceCount) : 0
-
-        let uniqueContent = Set(contentTokens(in: fullText))
-        let weightedHard = uniqueContent.reduce(0.0) { $0 + Library.shared.wordHardnessWeight($1) }
-        let hardLexRatio = uniqueContent.isEmpty ? 0 : weightedHard / Double(uniqueContent.count)
-
-        let sentScore = clamp((avgSentenceWords - 13.5) / 14.5, min: 0, max: 1)
-        let longScore = clamp((longSentenceRatio - 0.08) / 0.46, min: 0, max: 1)
-        let clauseScore = clamp((clauseDensity - 0.75) / 1.15, min: 0, max: 1)
-        let lexScore = clamp((hardLexRatio - 0.09) / 0.16, min: 0, max: 1)
-        let languageScore = Int((100.0 * (0.30 * sentScore + 0.25 * longScore + 0.15 * clauseScore + 0.30 * lexScore)).rounded())
-
+        let profile = ExamLanguage.profile(source)
+        let allWordCount = profile.wordCount
+        let avgSentenceWords = profile.averageLength
+        let languageScore = profile.score
         let sufficient = source.answersStatus != "unavailable"
             && allWordCount > 0
-            && sentenceCount > 0
+            && profile.sentenceCount > 0
             && expected != nil
             && eligible.count > (expected ?? 0) / 2
             && eligible.count <= (expected ?? 0)
         let isComplete = sufficient && eligible.count == expected
 
-        var metrics: [ExamRating.Metric] = [
-            ExamRating.Metric(
-                label: "均句长 / 长难句",
-                detail: "均句长 \(String(format: "%.1f", avgSentenceWords)) 词，25 词以上长句占 \(Int((longSentenceRatio * 100).rounded()))%"
-            ),
-            ExamRating.Metric(
-                label: "词汇负荷",
-                detail: "低频与超纲实词占比 \(Int((hardLexRatio * 100).rounded()))%"
-            )
-        ]
-
-        let passageTokenSet = uniqueContent
+        var metrics = profile.metrics
+        let passageTokenSet = profile.vocabulary
         var questionScore = Double(languageScore)
         var distractorScore: Double? = nil
 
@@ -901,11 +827,11 @@ private extension Client {
         }
 
         if source.kind == "长篇阅读" {
-            let paragraphSets = cleanedParagraphs.map { Set(contentTokens(in: $0)) }
+            let paragraphSets = profile.paragraphs.map { Set(ExamLanguage.contentTokens(in: $0)) }
             var rewriteValues: [Double] = []
             var collisionValues: [Double] = []
             for q in eligible {
-                let stemTokens = contentTokens(in: q.stem)
+                let stemTokens = ExamLanguage.contentTokens(in: q.stem)
                 guard !stemTokens.isEmpty else { continue }
                 let letter = answerLetter(of: q.answer)
                 let answerIndex = letter.flatMap { ch -> Int? in
@@ -914,9 +840,9 @@ private extension Client {
                     return paragraphSets.indices.contains(idx) ? idx : nil
                 }
                 if let idx = answerIndex {
-                    let directOverlap = tokenOverlapRatio(stemTokens, in: paragraphSets[idx])
+                    let directOverlap = ExamLanguage.tokenOverlapRatio(stemTokens, in: paragraphSets[idx])
                     rewriteValues.append(clamp((0.55 - directOverlap) / 0.45, min: 0, max: 1))
-                    let decoys = paragraphSets.indices.filter { $0 != idx && tokenOverlapRatio(stemTokens, in: paragraphSets[$0]) >= 0.22 }.count
+                    let decoys = paragraphSets.indices.filter { $0 != idx && ExamLanguage.tokenOverlapRatio(stemTokens, in: paragraphSets[$0]) >= 0.22 }.count
                     collisionValues.append(clamp(Double(decoys) / 4.0, min: 0, max: 1))
                 }
             }
@@ -949,13 +875,13 @@ private extension Client {
                 let letter = answerLetter(of: q.answer)
                 let answerOption = letter.flatMap { l in q.options.first { Grammar.clean($0).uppercased().hasPrefix(l + ".") } }
                 let wrongOptions = letter.map { l in q.options.filter { !Grammar.clean($0).uppercased().hasPrefix(l + ".") } } ?? []
-                let ev = Self.evidence(for: q, in: source.paragraphs).flatMap { $0 }.joined(separator: " ")
-                let evSet = ev.isEmpty ? passageTokenSet : Set(contentTokens(in: ev))
-                let rewrite = answerOption.map { clamp((0.58 - tokenOverlapRatio(contentTokens(in: $0), in: evSet)) / 0.48, min: 0, max: 1) } ?? 0.5
+                let ev = q.evidence(in: source.paragraphs).flatMap { $0 }.joined(separator: " ")
+                let evSet = ev.isEmpty ? passageTokenSet : Set(ExamLanguage.contentTokens(in: ev))
+                let rewrite = answerOption.map { clamp((0.58 - ExamLanguage.tokenOverlapRatio(ExamLanguage.contentTokens(in: $0), in: evSet)) / 0.48, min: 0, max: 1) } ?? 0.5
                 let typeWeight = infer ? 0.85 : 0.35
                 qScores.append(0.45 * typeWeight + 0.55 * rewrite)
                 if !wrongOptions.isEmpty {
-                    let bait = wrongOptions.map { tokenOverlapRatio(contentTokens(in: $0), in: passageTokenSet) }.max() ?? 0
+                    let bait = wrongOptions.map { ExamLanguage.tokenOverlapRatio(ExamLanguage.contentTokens(in: $0), in: passageTokenSet) }.max() ?? 0
                     dScores.append(clamp((bait - 0.15) / 0.50, min: 0, max: 1))
                 }
             }
@@ -975,7 +901,7 @@ private extension Client {
             (weights.0 * Double(languageScore) + weights.1 * questionScore + dWeight * (distractorScore ?? 0))
                 / (weights.0 + weights.1 + dWeight)
         ).rounded())
-        let baselineLevel = scoreToDifficultyLevel(baselineScore)
+        let baselineLevel = ExamLanguage.scoreToDifficultyLevel(baselineScore)
         func toFive(_ score: Double) -> Double {
             ((1.0 + clamp(score, min: 0, max: 100) / 100.0 * 4.0) * 10.0).rounded() / 10.0
         }
@@ -988,8 +914,8 @@ private extension Client {
             "wordCount": allWordCount,
             "paragraphCount": source.paragraphs.count,
             "avgSentenceWords": (avgSentenceWords * 10).rounded() / 10,
-            "longSentenceRatio": (longSentenceRatio * 100).rounded() / 100,
-            "hardVocabularyRatio": (hardLexRatio * 100).rounded() / 100
+            "longSentenceRatio": (profile.longSentenceRatio * 100).rounded() / 100,
+            "hardVocabularyRatio": (profile.vocabularyLoad * 100).rounded() / 100
         ]
         return ObjectiveDifficulty(
             sufficient: sufficient,
@@ -1033,7 +959,7 @@ private extension Client {
             : Int((0.55 * Double(objective.baselineScore) + 0.45 * semanticScore).rounded())
 
         let baseIdx = difficultyLevels.firstIndex(of: objective.baselineLevel) ?? 2
-        let rawIdx = difficultyLevels.firstIndex(of: scoreToDifficultyLevel(blendedScore)) ?? baseIdx
+        let rawIdx = difficultyLevels.firstIndex(of: ExamLanguage.scoreToDifficultyLevel(blendedScore)) ?? baseIdx
         let clampedIdx = max(0, min(difficultyLevels.count - 1, max(baseIdx - 1, min(baseIdx + 1, rawIdx))))
         let finalLevel = difficultyLevels[clampedIdx]
 

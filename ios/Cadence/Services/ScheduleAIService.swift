@@ -377,19 +377,15 @@ final class ScheduleVoiceRecognizer {
         stopAudioPipeline(clearTranscript: true)
         phase = .preparing
 
-        let authorized = await ensurePermissions()
-        guard authorized else {
-            return false
-        }
+        // A cancelled permission sheet must not start recording after the orb closed.
+        let token = sessionToken
+        guard await ensurePermissions(for: token), sessionToken == token, !Task.isCancelled else { return false }
 
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) ?? SFSpeechRecognizer(locale: .current),
               recognizer.isAvailable else {
             phase = .error("语音识别暂不可用")
             return false
         }
-
-        let token = UUID()
-        sessionToken = token
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -467,9 +463,7 @@ final class ScheduleVoiceRecognizer {
                     }
                     if isFinal, owner.phase == .listening {
                         let captured = owner.finishAndCaptureTranscript()
-                        if !captured.isEmpty {
-                            owner.onAutoSilenceFinish?(captured)
-                        }
+                        owner.onAutoSilenceFinish?(captured)
                     } else if let errDesc, !isFinal, owner.phase == .listening {
                         if owner.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             owner.stopAudioPipeline(clearTranscript: false)
@@ -586,8 +580,9 @@ final class ScheduleVoiceRecognizer {
         }
     }
 
-    private func ensurePermissions() async -> Bool {
+    private func ensurePermissions(for token: UUID) async -> Bool {
         let micGranted = await AVAudioApplication.requestRecordPermission()
+        guard sessionToken == token, !Task.isCancelled else { return false }
         guard micGranted else {
             phase = .permissionDenied("未开启麦克风权限")
             return false
@@ -598,6 +593,7 @@ final class ScheduleVoiceRecognizer {
                 continuation.resume(returning: status)
             }
         }
+        guard sessionToken == token, !Task.isCancelled else { return false }
         guard speechStatus == .authorized else {
             phase = .permissionDenied("未开启语音识别权限")
             return false

@@ -28,6 +28,92 @@ struct ExamCategoryCoverage: Sendable, Equatable {
     }
 }
 
+/// Parse explicit paper identifiers before ranking the remaining topic words.
+/// Dates embedded in an English passage are not automatically exam years.
+struct ExamLookup: Equatable, Sendable {
+    let text: String
+    let category, kind: String
+    let year: Int?
+    let month, paper, passage, question: Int?
+    let conflict: Bool
+
+    init(_ raw: String, category: String, year: Int?, kind: String) {
+        var rest = Grammar.clean(raw).lowercased()
+        var mismatch = false
+        func take(_ pattern: String) -> String? {
+            guard let range = rest.range(of: pattern, options: .regularExpression) else { return nil }
+            let value = String(rest[range])
+            rest.replaceSubrange(range, with: " ")
+            return value
+        }
+        let exam: ExamCategory?
+        if take(#"(?:考研)?英(?:语)?一|\bkaoyan1\b"#) != nil { exam = .kaoyan1 }
+        else if take(#"(?:考研)?英(?:语)?二|\bkaoyan2\b"#) != nil { exam = .kaoyan2 }
+        else if take(#"(?:英语)?六级|\bcet[- ]?6\b"#) != nil { exam = .cet6 }
+        else { exam = nil }
+        var inferredKind = ""
+        for name in ["仔细阅读", "长篇阅读", "选词填空", "听力", "阅读理解", "完形填空", "新题型", "英译汉"] {
+            if take(name) != nil { inferredKind = name; break }
+        }
+        func number(_ string: String?) -> Int? {
+            guard let string else { return nil }
+            return Int(string.filter(\.isNumber).filter(\.isASCII))
+        }
+        let date = take(#"(?<!\d)(?:19|20)\d{2}[-./](?:0?6|12)(?:[-./][123])?(?!\d)"#)
+        let components = date?.split { !$0.isNumber }.compactMap { Int($0) } ?? []
+        let monthValue = components.count >= 2 ? components[1] : number(take(#"(?<!\d)(?:0?6|12)\s*月"#))
+        func ordinal(_ value: String?) -> Int? {
+            guard let value else { return nil }
+            return ["一", "二", "三", "四"].firstIndex(where: { value.contains($0) }).map { $0 + 1 } ?? number(value)
+        }
+        let setNumber = ordinal(take(#"第?\s*[一二三123]\s*套"#))
+        paper = components.count == 3 ? components[2] : setNumber
+        month = monthValue
+        let inferredCategory = exam ?? ((month != nil || paper != nil) ? .cet6 : nil)
+        if let inferredCategory, !category.isEmpty, inferredCategory.rawValue != category { mismatch = true }
+        self.category = category.isEmpty ? (inferredCategory?.rawValue ?? "") : category
+        var part = ordinal(take(#"第?\s*[一二三四1234]\s*篇"#))
+        let no = number(take(#"(?<!\d)第?\s*[1-5]?\d\s*题(?!型)"#))
+        question = no
+        // Explicit question numbers identify a reading passage only within a known paper format.
+        let range: ClosedRange<Int>? = switch self.category {
+        case "cet6": 46...55
+        case "kaoyan1", "kaoyan2": 21...40
+        default: nil
+        }
+        if let no, let range, range.contains(no) {
+            let inferredPart = (no - range.lowerBound) / 5 + 1
+            if let part, part != inferredPart { mismatch = true }
+            part = inferredPart
+        }
+        passage = part
+        if part != nil && inferredKind.isEmpty && kind.isEmpty && range != nil {
+            inferredKind = self.category == "cet6" ? "仔细阅读" : "阅读理解"
+        }
+        if !kind.isEmpty, !inferredKind.isEmpty, kind != inferredKind { mismatch = true }
+        self.kind = kind.isEmpty ? inferredKind : kind
+        let yearPattern = #"(?<!\d)(?:19|20)\d{2}(?!\d)"#
+        let dateYear = components.first ?? number(take(yearPattern + #"\s*年"#))
+        let inferredYear = dateYear ?? number(take(exam != nil || !inferredKind.isEmpty ? yearPattern : #"^\s*"# + yearPattern + #"\s*$"#))
+        if let inferredYear, let year, inferredYear != year { mismatch = true }
+        self.year = year ?? inferredYear
+        if exam != nil || inferredYear != nil || !inferredKind.isEmpty || paper != nil || month != nil {
+            rest = rest.replacingOccurrences(of: "真题", with: "")
+        }
+        text = rest.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        conflict = mismatch
+    }
+
+    func accepts(_ hit: ExamHit) -> Bool {
+        guard !conflict, category.isEmpty || hit.category.rawValue == category,
+              year == nil || year == hit.year, kind.isEmpty || kind == hit.kind,
+              passage == nil || passage == hit.readingIndex else { return false }
+        guard month != nil || paper != nil else { return true }
+        let parts = hit.id.prefix(while: { $0 != "/" }).split(separator: "-")
+        return parts.count == 3 && (month == nil || Int(parts[1]) == month) && (paper == nil || Int(parts[2]) == paper)
+    }
+}
+
 struct Library: Sendable {
     private struct Row: Decodable, Sendable {
         let id, title, kind, english, terms: String
@@ -55,7 +141,8 @@ struct Library: Sendable {
                 id: id,
                 title: title,
                 kind: kind,
-                hints: terms.split(separator: " ").prefix(5).joined(separator: " · "),
+                hints: !english.isEmpty && english != title ? english
+                    : terms.split(separator: " ").prefix(5).joined(separator: " · "),
                 category: resolvedCategory,
                 year: resolvedYear,
                 sourceName: resolvedSource,
@@ -99,6 +186,7 @@ struct Library: Sendable {
     private let cet6CorePool: [Definition]
     private let documents: [Document]
     private let catalogByID: [String: ExamCatalogEntry]
+    private let rowsByID: [String: Row]
     private let frequency: [String: Int]
     let coverageByCategory: [ExamCategory: ExamCategoryCoverage]
     let dictionaryPhrases: [String]
@@ -174,6 +262,7 @@ struct Library: Sendable {
         }
         documents = builtDocs
         catalogByID = byID
+        rowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         frequency = counts
 
         let preferredKindOrder = ["仔细阅读", "长篇阅读", "选词填空", "听力", "阅读理解", "完形填空", "新题型", "英译汉"]
@@ -233,6 +322,18 @@ struct Library: Sendable {
         return parts.isEmpty ? "暂未加载真题索引" : "已收录：" + parts.joined(separator: " · ")
     }
 
+    func hit(for id: String) -> ExamHit? { rowsByID[id]?.hit }
+
+    func lookup(_ request: ExamLookup, expansion: String = "") -> [ExamHit] {
+        guard !request.conflict else { return [] }
+        if request.text.isEmpty {
+            return browse(category: request.category, year: request.year, kind: request.kind, limit: examCount)
+                .filter(request.accepts)
+        }
+        return search(query: request.text, kind: request.kind, category: request.category,
+                      year: request.year, expansion: expansion, limit: examCount).filter(request.accepts)
+    }
+
     func browse(category: String = "", year: Int? = nil, kind: String = "", limit: Int = 24) -> [ExamHit] {
         let targetCat = ExamCategory(rawValue: category)
         return documents
@@ -244,6 +345,10 @@ struct Library: Sendable {
             }
             .sorted { a, b in
                 if a.year != b.year { return a.year > b.year }
+                if a.category == .cet6 && b.category == .cet6 {
+                    let lhs = a.row.id.prefix(7), rhs = b.row.id.prefix(7)
+                    if lhs != rhs { return lhs > rhs }
+                }
                 return a.row.id < b.row.id
             }
             .prefix(limit)
@@ -345,7 +450,13 @@ struct Library: Sendable {
         let query = Grammar.clean(query).lowercased()
         guard !query.isEmpty else { return [] }
         let targetCat = ExamCategory(rawValue: category)
-        let literal = Self.terms(query)
+        let terms = Self.terms(query)
+        // The source indexes omit common function words. Their low document frequency
+        // otherwise makes boilerplate like "what do we learn" outrank the subject.
+        let subjects = terms.filter { $0.count > 1 && !Self.stemBoilerplate.contains($0)
+            && !$0.allSatisfy(\.isNumber) }
+        let literal = Array((subjects.isEmpty ? terms : subjects).prefix(120))
+        let phrase = literal.prefix(8).joined(separator: " ")
         let literalSet = Set(literal)
         let expanded = Self.terms(expansion).filter { !literalSet.contains($0) }
         let weights = (literal + expanded).map { term in
@@ -356,13 +467,47 @@ struct Library: Sendable {
             if let targetCat, doc.category != targetCat { return nil }
             if let year, year > 0, doc.year != year { return nil }
             guard kind.isEmpty || doc.row.kind == kind else { return nil }
-            var score = weights.reduce(0.0) { score, term in
-                score + (doc.title.contains(term.0) ? 4 : doc.text.contains(term.0) ? 1 : 0) * term.1
+            var matched: [String] = []
+            var score = 0.0
+            for (term, weight) in weights {
+                let title = doc.title.contains(term)
+                guard title || doc.text.contains(term) else { continue }
+                if literalSet.contains(term) { matched.append(term) }
+                score += (title ? 2 : 1) * weight
             }
-            if doc.row.title.lowercased().contains(query) { score += 15 }
+            if matched.count > 1 { score *= 1 + Double(matched.count - 1) / Double(literal.count) }
+            if literal.count > 1, !matched.isEmpty, doc.row.questions?.contains(phrase) == true { score += 20 }
+            if doc.row.title.lowercased().contains(query) || doc.row.english.lowercased().contains(query) { score += 15 }
             return score > 0 ? (index, score, doc.row.hit) : nil
         }.sorted { a, b in a.1 == b.1 ? a.0 < b.0 : a.1 > b.1 }.prefix(limit).map { $0.2 }
     }
+
+    /// Suggest a jump only when a question number exists or a stem is clearly distinct.
+    static func matchedQuestion(_ query: String, in questions: [ExamQuestion]) -> Int? {
+        guard !questions.isEmpty, !query.isEmpty else { return nil }
+        let lookup = ExamLookup(query, category: "", year: nil, kind: "")
+        if let no = lookup.question { return questions.contains { $0.no == no } ? no : nil }
+        func keywords(_ input: String) -> Set<String> {
+            Set(terms(input.lowercased()).filter {
+                $0.count > 1 && !$0.allSatisfy(\.isNumber) && !stemBoilerplate.contains($0)
+            })
+        }
+        let words = keywords(lookup.text)
+        guard words.count >= 2 else { return nil }
+        let matches = questions.map { q in
+            (number: q.no, count: words.intersection(keywords(q.stem)).count)
+        }.sorted { $0.count > $1.count }
+        guard let best = matches.first, best.count >= 2,
+              best.count > (matches.dropFirst().first?.count ?? 0) else { return nil }
+        return best.number
+    }
+
+    private static let stemBoilerplate: Set<String> = Set("""
+    what how when which where why who whom whose does did do will would can could should might may is are was were
+    be being been has have had we he she it they you him his them its their that this these those there the an and but
+    for according to about in on from as of by or at with into our us following author writer paragraph passage
+    learn infer say says suggest suggests tell most likely mentioned mainly question answer text
+    """.split(whereSeparator: \.isWhitespace).map(String.init))
 
     /// Single-pass scalar scanner (~15x faster than NSRegularExpression + NSString bridging).
     private static func termSet(_ value: String) -> Set<String> {

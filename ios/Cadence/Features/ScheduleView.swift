@@ -52,17 +52,6 @@ struct ScheduleView: View {
         return isRemindersExpanded ? .compact : .balanced
     }
 
-    private var voiceStageBottomOffset: CGFloat {
-        let activeReminders = scheduleStore.orderedActiveReminders
-        if activeReminders.isEmpty {
-            return -14
-        }
-        if voiceStage != .idle {
-            return 34
-        }
-        return isRemindersExpanded ? 84 : 60
-    }
-
     var body: some View {
         let activeIdx = activeSubTab == .agenda ? 0 : 1
 
@@ -126,16 +115,16 @@ struct ScheduleView: View {
             }
         }
         .task {
-            SiriMetalPipelineCache.prewarm()
+            VoiceMetalPipeline.prewarm()
             await scheduleStore.refreshIfStale()
             ringEntranceToken &+= 1
         }
         .onChange(of: activeSubTab) { _, next in
             if next == .agenda {
                 ringEntranceToken &+= 1
-                if voice.isListening {
-                    voice.cancel()
+                if voiceStage == .listening || voiceStage == .keyboardInput {
                     voiceStage = .idle
+                    if voice.isListening { voice.cancel() }
                 }
             }
             Task { await scheduleStore.refreshIfStale() }
@@ -321,7 +310,7 @@ struct ScheduleView: View {
         }
     }
 
-    // MARK: - Sub-Module 2: 提醒 (Full-Height Smooth Deck + Floating Translucent Liquid-Glass Siri Vessel)
+    // MARK: - 提醒
 
     private var remindersContent: some View {
         let activeReminders = scheduleStore.orderedActiveReminders
@@ -330,7 +319,7 @@ struct ScheduleView: View {
         let isVesselFocused = voiceStage != .idle
 
         return ZStack(alignment: .bottom) {
-            // 1. Primary Reminder Stage (Never jumps up/down when Siri vessel morphs!)
+            // The deck keeps its scroll position while the voice stage opens.
             VStack(spacing: 0) {
                 if !scheduleStore.reminderPermission.canRead {
                     permissionStrip(
@@ -370,8 +359,9 @@ struct ScheduleView: View {
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: isVesselFocused)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .accessibilityHidden(isVesselFocused)
 
-            // 2. Silky Multi-Stop Horizon Feather (Extends seamlessly through iOS floating TabBar safe area — zero bottom underflow!)
+            // Feather the list behind the resting orb.
             if !isEmpty {
                 VStack(spacing: 0) {
                     LinearGradient(
@@ -394,18 +384,21 @@ struct ScheduleView: View {
                 .allowsHitTesting(false)
             }
 
-            // 3. Full-Screen Tap-to-Interrupt / Dismiss Backdrop When Listening or Typing
-            if voiceStage == .listening || voiceStage == .keyboardInput {
-                Color.black.opacity(dark ? 0.14 : 0.05)
+            // Keep type legible over a long list without enclosing it in another card.
+            if isVesselFocused {
+                CadenceStudioPalette.canvas
+                    .opacity(dark ? 0.92 : 0.94)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        voiceInterruptToken &+= 1
+                        if voiceStage == .listening || voiceStage == .keyboardInput {
+                            voiceInterruptToken &+= 1
+                        }
                     }
-                    .transition(.opacity)
+                    .accessibilityHidden(true)
+                    .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.24)))
             }
 
-            // 4. Single Unified Floating Soft-Boundary Siri Cloud (Nests in bottom horizon when list is active)
             ReminderVoiceStageView(
                 voice: voice,
                 sizeMode: voiceSizeMode,
@@ -421,8 +414,6 @@ struct ScheduleView: View {
                     }
                 }
             )
-            .offset(y: voiceStageBottomOffset)
-            .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.86), value: voiceStageBottomOffset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

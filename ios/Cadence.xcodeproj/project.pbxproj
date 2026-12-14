@@ -22,6 +22,7 @@
 		727AA29BA8BE52951796D9E8 /* CadenceKineticMascotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D43 /* CadenceKineticMascotEngine.swift */; };
 		727AA29BA8BE52951796D9E9 /* CadenceMorphIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0670691FBCF0F988A83D44 /* CadenceMorphIcons.swift */; };
 		85A8CF1E7E5BA291CD3F87D1 /* Reading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E4CB0055CDF2726103D5F5 /* Reading.swift */; };
+		3D5FEA842FED4AAE8AFCA710 /* CarefulReadingScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5FEA842FED4AAE8AFCA711 /* CarefulReadingScorer.swift */; };
 		90FD1169509D3904813E5A59 /* ECDICT-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 50D6513898B507946D1B1135 /* ECDICT-LICENSE.txt */; };
 		918BF5EFC99C717DA9D1C220 /* StressWatchDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C85177248B506DC4FC3D3D /* StressWatchDisplay.swift */; };
 		95D10B9E6BD4331436884431 /* ArticleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B5569EDF31F67D52F31600 /* ArticleView.swift */; };
@@ -113,6 +114,7 @@
 		8BD85B15225F9BFA0E848FDC /* Cadence.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Cadence.xcconfig; sourceTree = "<group>"; };
 		9164FBACAAC42829F56B3E1E /* Client.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
 		96E4CB0055CDF2726103D5F5 /* Reading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reading.swift; sourceTree = "<group>"; };
+		3D5FEA842FED4AAE8AFCA711 /* CarefulReadingScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarefulReadingScorer.swift; sourceTree = "<group>"; };
 		98E4167BB807F638681ABED1 /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
 		9F0670691FBCF0F988A83D40 /* CadenceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceApp.swift; sourceTree = "<group>"; };
 		9F0670691FBCF0F988A83D41 /* CadenceStagePhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceStagePhysics.swift; sourceTree = "<group>"; };
@@ -246,6 +248,7 @@
 				5CE0939AEB94B69CD21C8F51 /* Library.swift */,
 				A520542C91D928CA7AAD7CFB /* Models.swift */,
 				96E4CB0055CDF2726103D5F5 /* Reading.swift */,
+				3D5FEA842FED4AAE8AFCA711 /* CarefulReadingScorer.swift */,
 				D3A000017D6E4810A3B5E902 /* ScheduleModels.swift */,
 				D3A000077D6E4810A3B5E902 /* SchedulePlannerEngine.swift */,
 				D4A000017D6E4810A3B5E902 /* HealthModels.swift */,
@@ -441,6 +444,7 @@
 				38D120CD80D4D3612B82BA09 /* Library.swift in Sources */,
 				E3225C55EFA065348A1CBBAD /* Models.swift in Sources */,
 				85A8CF1E7E5BA291CD3F87D1 /* Reading.swift in Sources */,
+				3D5FEA842FED4AAE8AFCA710 /* CarefulReadingScorer.swift in Sources */,
 				5D7DA3B08637B17853D0AB7E /* Client.swift in Sources */,
 				C4A91F2B7D6E4810A3B5E903 /* ModelClient.swift in Sources */,
 				C4A91F2B7D6E4810A3B5E905 /* ExamSourceClient.swift in Sources */,
@@ -513,14 +517,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/CadenceWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CadenceWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = cn.cadence.reader;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader.watchkitapp;
 				PRODUCT_NAME = CadenceWatch;
 				SDKROOT = watchos;
@@ -538,7 +542,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Cadence.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -551,7 +555,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader;
 				PRODUCT_NAME = Cadence;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -568,7 +572,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Cadence.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -581,7 +585,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader;
 				PRODUCT_NAME = Cadence;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -613,14 +617,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/CadenceWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CadenceWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = cn.cadence.reader;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cn.cadence.reader.watchkitapp;
 				PRODUCT_NAME = CadenceWatch;
 				SDKROOT = watchos;

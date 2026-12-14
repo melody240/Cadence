@@ -6,9 +6,9 @@ struct SentenceView: View {
     @Environment(\.cadenceReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     let openSettings: () -> Void
-    var resetToken: Int = 0
 
     @State private var mode = ReadingMode.split
+    @State private var showTip = false
     @State private var showImage = false
     @State private var job: Task<Void, Never>?
     @State private var submittingSentence = ""
@@ -18,14 +18,12 @@ struct SentenceView: View {
     @State private var cloud: [ArticleWord] = []
     @State private var cloudError: String?
     @State private var resultVersion = 0
-    @State private var stagePaletteIndex = 0
-    @State private var handledStudyTrigger = 0
     @State private var analyzeRequestID = 0
     @FocusState private var editing: Bool
 
     private enum ReadingMode: String, CaseIterable, Hashable {
         case split = "句法精读"
-        case translation = "纯净译读"
+        case translation = "原文对照"
     }
 
     private struct VocabularyInput: Equatable {
@@ -43,83 +41,28 @@ struct SentenceView: View {
     }
 
     var body: some View {
-        let inKinetic = sizeClass != .regular && job == nil && result == nil
-        let modalOpen = store.activeWord != nil || showImage
         ScrollViewReader { proxy in
             Group {
-                if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 20) {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Color.clear.frame(height: 0).id("sentence.scroll.top")
-                                fullComposerCard.padding(20)
-                            }
-                        }
-                        .frame(maxWidth: 430)
-                        ScrollView { readingColumn(proxy: proxy).padding(20) }
+                if sizeClass == .regular && (result != nil || job != nil) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ScrollView { fullComposerCard.padding(18) }
+                            .frame(maxWidth: 380)
+                        Divider()
+                        ScrollView { readingColumn(proxy: proxy).padding(18) }
                     }
                 } else {
-                    GeometryReader { geo in
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Color.clear
-                                    .frame(height: 0)
-                                    .id("sentence.scroll.top")
-                                VStack(alignment: .leading, spacing: 14) {
-                                    composerSection
-                                        .cadenceLaunchChrome()
-                                if inKinetic {
-                                    Spacer(minLength: 14)
-                                    CadenceKineticStage(
-                                        items: store.sentenceKineticItems,
-                                        active: store.isEnglishModuleActive(.sentence) && !editing && !modalOpen,
-                                        paletteIndex: $stagePaletteIndex,
-                                        onSelect: { item in
-                                            editing = false
-                                            store.openWord(WordSelection(
-                                                form: item.title,
-                                                lemma: item.title,
-                                                definition: item.subtitle.isEmpty ? nil : item.subtitle,
-                                                sentence: "",
-                                                origin: "Cadence · 顽固词",
-                                                translation: nil,
-                                                reading: nil,
-                                                knownInPlan: true
-                                            ))
-                                        }
-                                    )
-                                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
-                                } else {
-                                    readingColumn(proxy: proxy)
-                                }
-                            }
-                            .frame(minHeight: max(0, geo.size.height - 20), alignment: .top)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 10)
-                            .padding(.bottom, inKinetic ? 8 : 24)
-                            .background {
-                                if editing {
-                                    Color.clear
-                                        .contentShape(Rectangle())
-                                        .onTapGesture { editing = false }
-                                }
-                            }
-                            .animation(reduceMotion ? nil : CadenceMotion.morph, value: inKinetic)
-                            }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            composerSection
+                            readingColumn(proxy: proxy)
                         }
-                        .scrollDisabled(inKinetic && !editing)
+                        .padding(18)
+                        .frame(maxWidth: 700, alignment: .leading)
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
-            .background {
-                CadenceKineticBackdrop(
-                    paletteIndex: stagePaletteIndex,
-                    inKineticMode: inKinetic,
-                    active: editing,
-                    busy: job != nil,
-                    visible: store.isEnglishModuleActive(.sentence)
-                )
-            }
+            .background(StudyPaper.canvas.ignoresSafeArea())
             .onChange(of: resultVersion) {
                 let anchor = isCompactComposer ? "sentence-top" : "sentence-stage"
                 if reduceMotion {
@@ -130,14 +73,11 @@ struct SentenceView: View {
                     }
                 }
             }
-            .onChange(of: resetToken) { _, _ in
-                editing = false
-                showImage = false
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    proxy.scrollTo("sentence.scroll.top", anchor: .top)
-                }
+        }
+        .onDisappear {
+            if !store.englishPath.contains(.sentence) {
+                job?.cancel()
+                store.endThinkingHaptics()
             }
         }
         .onChange(of: editing) { _, focused in
@@ -145,7 +85,7 @@ struct SentenceView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
-            if store.sentenceStudyTrigger != handledStudyTrigger {
+            if store.pendingSentenceStudy {
                 handleExternalSentenceStudyIfNeeded()
             } else if result != nil && store.sentence == result?.sentence {
                 composerExpanded = false
@@ -156,7 +96,7 @@ struct SentenceView: View {
         }
         .onChange(of: store.isEnglishModuleActive(.sentence)) { wasActive, isNowActive in
             guard !wasActive && isNowActive else { return }
-            if store.sentenceStudyTrigger != handledStudyTrigger {
+            if store.pendingSentenceStudy {
                 handleExternalSentenceStudyIfNeeded()
             }
         }
@@ -179,28 +119,9 @@ struct SentenceView: View {
 
     @ViewBuilder
     private var composerSection: some View {
-        ZStack {
-            if isCompactComposer {
-                compactComposerBar
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.98, anchor: .top)),
-                                removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
-                            )
-                    )
-            } else {
-                fullComposerCard
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .top)),
-                                removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
-                            )
-                    )
-            }
+        Group {
+            if isCompactComposer { compactComposerBar }
+            else { fullComposerCard }
         }
         .id("sentence-top")
     }
@@ -217,7 +138,7 @@ struct SentenceView: View {
                 Task { @MainActor in editing = true }
             } label: {
                 HStack(spacing: 8) {
-                    CadencePill(text: isModifiedDraft ? "草稿 · 待拆解" : "原句", tone: isModifiedDraft ? .neutral : .accent)
+                    CadencePill(text: isModifiedDraft ? "草稿" : "原句", tone: isModifiedDraft ? .neutral : .accent)
                     Text(preview)
                         .font(.system(.subheadline, design: .serif))
                         .foregroundStyle(.primary)
@@ -305,7 +226,7 @@ struct SentenceView: View {
             DraftEditor(
                 text: $store.sentence,
                 title: "英文句子",
-                prompt: "....",
+                prompt: "输入或粘贴英文句子",
                 maxLines: 5,
                 editorFocus: $editing,
                 visible: store.isEnglishModuleActive(.sentence),
@@ -317,19 +238,19 @@ struct SentenceView: View {
             if job != nil || hasText {
                 if store.aiAllowed || job != nil {
                     CadenceActionMorphBar(
-                        title: "拆解句法",
+                        title: "分析句子",
                         icon: "sparkles",
                         luminous: true,
                         busy: job != nil,
                         disabled: !hasText,
-                        busyStages: ["拆解中", "译文中"],
+                        busyStages: ["分析中", "翻译中"],
                         action: analyze,
                         cancel: { job?.cancel() }
                     )
                     .keyboardShortcut(.return, modifiers: .command)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                 } else {
-                    StudyAction(title: "开启 AI", icon: "sparkles", luminous: true, action: openSettings)
+                    StudyAction(title: "设置在线分析", icon: "sparkles", luminous: true, action: openSettings)
                         .transition(.opacity)
                 }
             }
@@ -358,7 +279,7 @@ struct SentenceView: View {
                 } else if let result {
                     if mode == .split {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("意群拆解")
+                            Text("分句解析")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 4)
@@ -368,7 +289,11 @@ struct SentenceView: View {
                                     index: index + 1,
                                     text: result.text(for: part),
                                     part: part,
-                                    initiallyExpanded: index == 0
+                                    select: { token in
+                                        let base = result.tokens[part.start].start
+                                        let original = Token(id: token.id, text: token.text, start: base + token.start, end: base + token.end)
+                                        select(original, from: result)
+                                    }
                                 )
                                 .cadenceStagger(index: index, trigger: resultVersion)
                             }
@@ -443,21 +368,12 @@ struct SentenceView: View {
                         .textSelection(.enabled)
 
                     if !result.grammarTip.isEmpty {
-                        HStack(alignment: .top, spacing: 9) {
-                            GeminiSparkleIcon(size: 14, animating: false)
-                                .padding(.top, 3)
-                            Text(result.grammarTip)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(4)
-                                .textSelection(.enabled)
+                        DisclosureGroup("语法要点", isExpanded: $showTip) {
+                            CadenceReadableText(text: result.grammarTip, fontTextStyle: .subheadline, useSerif: false,
+                                                lineSpacing: 4, origin: "Cadence · 句子精读")
+                                .padding(.top, 6)
                         }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            theme.subtleWash(opacity: 0.10),
-                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        )
+                        .font(.subheadline.weight(.medium))
                     }
                 }
                 .cadenceFocusReveal(trigger: resultVersion)
@@ -511,11 +427,11 @@ struct SentenceView: View {
                                                 .font(.system(.headline, design: .serif))
                                                 .foregroundStyle(.primary)
                                             if let coreFreq, !coreFreq.isEmpty {
-                                                CadencePill(text: coreFreq, tone: .neutral)
+                                                CadencePill(text: "词频 " + coreFreq, tone: .neutral)
                                             }
                                         }
                                         if !definition.meaning.isEmpty {
-                                            Text(definition.meaning)
+                                            Text(StudyChinese.meaning(definition.meaning))
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
                                                 .multilineTextAlignment(.leading)
@@ -567,8 +483,8 @@ struct SentenceView: View {
     }
 
     private func handleExternalSentenceStudyIfNeeded() {
-        guard store.sentenceStudyTrigger != handledStudyTrigger else { return }
-        handledStudyTrigger = store.sentenceStudyTrigger
+        guard store.pendingSentenceStudy else { return }
+        store.pendingSentenceStudy = false
         if job != nil {
             analyzeRequestID &+= 1
             job?.cancel()
@@ -695,9 +611,8 @@ private struct ClauseChunkCard: View {
     let index: Int
     let text: String
     let part: ClausePart
-    var initiallyExpanded = false
+    let select: (Token) -> Void
     @State private var showGrammar = false
-    @State private var initialized = false
 
     var body: some View {
         CadenceCard(padding: 15, cornerRadius: 16, scrollSpring: false) {
@@ -739,7 +654,8 @@ private struct ClauseChunkCard: View {
                 fontTextStyle: .headline,
                 lineSpacing: 4,
                 origin: "Cadence · 句子精读",
-                translation: part.translation
+                translation: part.translation,
+                customTapWord: select
             )
 
             Text(part.translation)
@@ -755,23 +671,15 @@ private struct ClauseChunkCard: View {
                     if !part.predicate.isEmpty { detailRow("谓语", part.predicate) }
                     if !part.object.isEmpty { detailRow("宾 / 表", part.object) }
                     if !part.note.isEmpty {
-                        Text(part.note)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        CadenceReadableText(text: part.note, fontTextStyle: .subheadline, useSerif: false,
+                                            lineSpacing: 3, secondaryColor: true, origin: "Cadence · 句子精读")
                             .padding(.top, 2)
                     }
                 }
-                .textSelection(.enabled)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .clipped()
-        .onAppear {
-            if !initialized {
-                initialized = true
-                showGrammar = initiallyExpanded && hasDetails
-            }
-        }
     }
 
     private var hasDetails: Bool {
@@ -784,9 +692,8 @@ private struct ClauseChunkCard: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(theme.tint)
                 .frame(width: 44, alignment: .leading)
-            Text(value)
-                .font(.footnote)
-                .foregroundStyle(.primary)
+            CadenceReadableText(text: value, fontTextStyle: .subheadline, useSerif: false, lineSpacing: 3,
+                                origin: "Cadence · 句子精读")
         }
     }
 }
@@ -812,7 +719,7 @@ private struct SentenceMarkup: View {
             let separators = Set(result.clauses.dropLast().map { $0.end - 1 })
             var pendingPrefix = ""
             for (index, token) in result.tokens.enumerated() {
-                let wordFlag = Grammar.isWord(token.text)
+                let wordFlag = Grammar.isWord(token.text) && token.text.unicodeScalars.contains { $0.value < 0x0250 }
                 if !wordFlag, pendingPrefix.isEmpty, let previous = output.last,
                    previous.token.end + previous.suffix.utf16.count == token.start {
                     output[output.count - 1].suffix += token.text
@@ -894,6 +801,8 @@ private struct SentenceMarkup: View {
             }
         }
         .onChange(of: result) { _, updated in
+            pendingWordTap?.cancel()
+            lastTapTime = nil
             prepared = PreparedMarkup(updated)
         }
         .onDisappear {
@@ -940,7 +849,7 @@ private struct SentenceMarkup: View {
         lastTapUnitID = unit.id
         pendingWordTap?.cancel()
         pendingWordTap = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(190))
+            try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             select(unit.token)
         }

@@ -74,7 +74,6 @@ struct Client {
     struct Body: Encodable {
         var action, id, query, kind, category: String?
         var no, year: Int?
-        var ratingOnly: Bool?
         var sentence, word: String?
         var reading: ReadingContext?
         var useServerDefault: Bool?

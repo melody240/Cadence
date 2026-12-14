@@ -54,7 +54,7 @@ enum EnglishModule: String, Codable, Hashable, CaseIterable, Identifiable {
         switch self {
         case .sentence: "句子精读"
         case .article: "文章提词"
-        case .exams: "真题搜题"
+        case .exams: "查题"
         }
     }
 
@@ -71,7 +71,8 @@ struct WorkspaceState: Codable {
     var schemaVersion = 2
     var rootTab: RootTab = .health
     var launchModule: LaunchModulePreference?
-    var englishModule: EnglishModule = .sentence
+    var englishModule: EnglishModule = .exams
+    var examShelf = ExamShelf()
     var sentence = ""
     var sentenceDraftVersion: Int? = 1
     var article = ""
@@ -93,7 +94,7 @@ struct WorkspaceState: Codable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, rootTab, launchModule, englishModule, tab
+        case schemaVersion, rootTab, launchModule, englishModule, tab, examShelf
         case sentence, sentenceDraftVersion, article, query
         case examCategory, examYear, examKind
         case analysis, model, aiDestination
@@ -110,7 +111,8 @@ struct WorkspaceState: Codable {
         schemaVersion = max(2, try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 2)
         rootTab = decodedRoot ?? .health
         launchModule = try c.decodeIfPresent(LaunchModulePreference.self, forKey: .launchModule)
-        englishModule = decodedModule ?? legacyTab ?? .sentence
+        englishModule = decodedModule ?? legacyTab ?? .exams
+        examShelf = (try? c.decode(ExamShelf.self, forKey: .examShelf)) ?? ExamShelf()
         sentence = try c.decodeIfPresent(String.self, forKey: .sentence) ?? ""
         sentenceDraftVersion = try c.decodeIfPresent(Int.self, forKey: .sentenceDraftVersion)
         article = try c.decodeIfPresent(String.self, forKey: .article) ?? ""
@@ -137,6 +139,7 @@ struct WorkspaceState: Codable {
         try c.encode(rootTab, forKey: .rootTab)
         try c.encodeIfPresent(launchModule, forKey: .launchModule)
         try c.encode(englishModule, forKey: .englishModule)
+        try c.encode(examShelf, forKey: .examShelf)
         try c.encode(sentence, forKey: .sentence)
         try c.encodeIfPresent(sentenceDraftVersion, forKey: .sentenceDraftVersion)
         try c.encode(article, forKey: .article)
@@ -184,9 +187,7 @@ final class Store {
     var article = ""
     var query = ""
     private(set) var libraryReady = false
-    var sentenceDeck: [Definition] = []
-    var articleDeck: [Definition] = []
-    var examDeck: [Definition] = []
+    var stubbornDeck: [Definition] = []
     var persistenceError: String?
     private(set) var modelKey = ""
     private(set) var memoToken = ""
@@ -194,12 +195,34 @@ final class Store {
     private(set) var workspaceRevision = 0
     private(set) var modelRevision = 0
     private(set) var sentenceStudyTrigger = 0
+    var pendingSentenceStudy = false
     private(set) var englishTabResetToken = 0
     private(set) var scheduleTabResetToken = 0
     private(set) var healthTabResetToken = 0
     var activeWord: WordSelection?
     var wordStack: [WordSelection] = []
-    var englishExamPath: [ExamHit] = []
+    var englishPath: [EnglishRoute] = [] {
+        didSet {
+            switch englishPath.last {
+            case .sentence: state.englishModule = .sentence
+            case .article: state.englishModule = .article
+            default: state.englishModule = .exams
+            }
+        }
+    }
+
+    func visitExam(_ id: String) {
+        guard state.examShelf.recent.first != id else { return }
+        state.examShelf.visit(id)
+        persist()
+    }
+
+    func bookmarkExam(_ id: String) {
+        state.examShelf.toggleBookmark(id)
+        playHaptic(.selection)
+        persist()
+    }
+    @ObservationIgnored var lastExtraction: (draft: String, book: Book, result: ArticleResult, forms: [String])?
     @ObservationIgnored var examCache: [String: CachedExamSession] = [:]
     @ObservationIgnored private var examCacheOrder: [String] = []
     @ObservationIgnored private let file: URL
@@ -208,12 +231,14 @@ final class Store {
     @ObservationIgnored private var lastStubbornRefresh: ContinuousClock.Instant?
     @ObservationIgnored let wordLookupCache = WordLookupCache()
     @ObservationIgnored let client: Client
+    @ObservationIgnored let readingCache: CarefulReadingCache
     @ObservationIgnored private lazy var haptics = HapticPlayer()
     @ObservationIgnored private var thinkingTask: Task<Void, Never>?
     @ObservationIgnored private var memoryObserver: NSObjectProtocol?
 
     init(client: Client = .shared, storageDirectory: URL? = nil, loadKeychain: Bool = true) {
         self.client = client
+        readingCache = CarefulReadingCache(root: storageDirectory ?? .cachesDirectory)
         let root = storageDirectory ?? URL.applicationSupportDirectory.appendingPathComponent("Cadence", isDirectory: true)
         file = root.appendingPathComponent("workspace-v2.json")
         legacyFile = root.appendingPathComponent("workspace-v1.json")
@@ -250,23 +275,22 @@ final class Store {
             }
         }
         // Honor user-chosen cold-launch module preference (defaults to Health),
-        // and default English to Sentence Study while preserving existing drafts/analysis.
+        // always enter English through the exam finder, retaining all saved drafts.
         let savedRootTab = state.rootTab
         state.rootTab = (state.launchModule ?? .health).resolvedRootTab(lastUsed: savedRootTab)
-        state.englishModule = .sentence
+        state.englishModule = .exams
         sentence = state.sentence
         article = state.article
         query = state.query
         let seedPool = (state.memoAllowed && !memoToken.isEmpty) ? (state.stubbornStudyWords ?? []) : []
-        sentenceDeck = seedPool.shuffled()
-        articleDeck = seedPool.shuffled()
-        examDeck = seedPool.shuffled()
+        stubbornDeck = seedPool.shuffled()
         memoryObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.lastExtraction = nil
                 self?.examCache.removeAll()
                 self?.examCacheOrder.removeAll()
             }
@@ -283,27 +307,15 @@ final class Store {
         }
     }
 
-    var sentenceKineticItems: [CadenceKineticItem] {
-        sentenceDeck.map {
-            CadenceKineticItem(id: $0.word, title: $0.word, subtitle: $0.meaning)
-        }
-    }
-
-    var articleKineticItems: [CadenceKineticItem] {
-        articleDeck.map {
-            CadenceKineticItem(id: $0.word, title: $0.word, subtitle: $0.meaning)
-        }
-    }
-
-    var examKineticItems: [CadenceKineticItem] {
-        examDeck.map {
+    var stubbornItems: [CadenceKineticItem] {
+        stubbornDeck.map {
             CadenceKineticItem(id: $0.word, title: $0.word, subtitle: $0.meaning)
         }
     }
 
     func refreshStubbornWordsIfNeeded() {
         guard state.memoAllowed, !memoToken.isEmpty else {
-            clearShowcaseDecks(persistChange: false)
+            clearStubbornDeck(persistChange: false)
             return
         }
         let now = ContinuousClock.now
@@ -315,7 +327,7 @@ final class Store {
     func refreshStubbornShowcaseWords() async {
         let token = state.memoAllowed ? memoToken : ""
         guard !token.isEmpty else {
-            clearShowcaseDecks(persistChange: state.stubbornStudyWords != nil)
+            clearStubbornDeck(persistChange: state.stubbornStudyWords != nil)
             return
         }
         lastStubbornRefresh = ContinuousClock.now
@@ -324,8 +336,9 @@ final class Store {
             // Preserve previously verified stubborn words when offline/unreachable.
             return
         }
+        guard token == memoToken, !Task.isCancelled else { return }
         guard !raw.isEmpty else {
-            clearShowcaseDecks(persistChange: true)
+            clearStubbornDeck(persistChange: true)
             return
         }
 
@@ -339,13 +352,12 @@ final class Store {
             return list
         }.value
 
+        guard token == memoToken, !Task.isCancelled else { return }
         applyShowcasePool(resolved)
     }
 
-    private func clearShowcaseDecks(persistChange: Bool) {
-        sentenceDeck = []
-        articleDeck = []
-        examDeck = []
+    private func clearStubbornDeck(persistChange: Bool) {
+        stubbornDeck = []
         let hadCache = state.stubbornStudyWords != nil
         state.stubbornStudyWords = nil
         if persistChange && hadCache {
@@ -367,9 +379,7 @@ final class Store {
             return topSlice.shuffled()
         }
 
-        sentenceDeck = deck(preserving: sentenceDeck.first)
-        articleDeck = deck(preserving: articleDeck.first)
-        examDeck = deck(preserving: examDeck.first)
+        stubbornDeck = deck(preserving: stubbornDeck.first)
         state.stubbornStudyWords = topSlice
         persist()
     }
@@ -419,19 +429,26 @@ final class Store {
     var aiLabel: String { modelKey.isEmpty ? "服务器默认 DeepSeek" : state.model.model }
 
     func openWord(_ selection: WordSelection) {
-        playHaptic(.press)
-        if activeWord == nil {
-            wordStack = []
-            activeWord = selection
-        } else {
-            let top = wordStack.last ?? activeWord
-            if let top,
-               Grammar.key(top.form) == Grammar.key(selection.form),
-               top.sentence == selection.sentence {
-                return
+        guard !Grammar.clean(selection.form).isEmpty else { return }
+        if let activeWord {
+            // Revisit an existing word in this sentence rather than pushing A → B → A.
+            func sameContext(_ item: WordSelection) -> Bool {
+                Grammar.key(item.form) == Grammar.key(selection.form) && item.sentence == selection.sentence
+                    && item.reading?.offset == selection.reading?.offset
             }
-            wordStack.append(selection)
+            if sameContext(wordStack.last ?? activeWord) { return }
+            if sameContext(activeWord) {
+                wordStack.removeAll()
+            } else if let index = wordStack.lastIndex(where: sameContext) {
+                wordStack.removeSubrange((index + 1)...)
+            } else {
+                wordStack.append(selection)
+            }
+        } else {
+            wordStack.removeAll()
+            activeWord = selection
         }
+        playHaptic(.press)
     }
 
     func openWord(
@@ -478,13 +495,11 @@ final class Store {
         let cleaned = Grammar.prefix(Grammar.clean(rawSentence), utf16Limit: Analysis.limit)
         guard !cleaned.isEmpty else { return }
         dismissWordLookup()
-        if !englishExamPath.isEmpty {
-            englishExamPath.removeAll()
-        }
         sentence = cleaned
         state.analysis = nil
         state.rootTab = .english
-        state.englishModule = .sentence
+        if englishPath.last != .sentence { englishPath.append(.sentence) }
+        pendingSentenceStudy = true
         sentenceStudyTrigger &+= 1
         persist()
         playHaptic(.locate)
@@ -558,6 +573,7 @@ final class Store {
         try Keychain.write(value, account: "memo")
         let tokenChanged = memoToken != value
         if tokenChanged {
+            lastExtraction = nil
             accountRevision += 1
         }
         memoToken = value
@@ -571,9 +587,7 @@ final class Store {
         }
         lastStubbornRefresh = nil
         if !state.memoAllowed || value.isEmpty || tokenChanged {
-            sentenceDeck = []
-            articleDeck = []
-            examDeck = []
+            stubbornDeck = []
             state.stubbornStudyWords = nil
         }
         persist()
@@ -638,6 +652,7 @@ final class Store {
     }
 
     func clearWorkspace() throws {
+        try readingCache.clear()
         try Keychain.write("", account: "model")
         try Keychain.write("", account: "memo")
         wordLookupCache.clear()
@@ -647,18 +662,18 @@ final class Store {
         workspaceRevision += 1
         modelRevision += 1
         lastStubbornRefresh = nil
+        lastExtraction = nil
         examCache.removeAll()
         examCacheOrder.removeAll()
         activeWord = nil
         wordStack.removeAll()
-        englishExamPath.removeAll()
+        englishPath.removeAll()
+        pendingSentenceStudy = false
         state = WorkspaceState()
         sentence = ""
         article = ""
         query = ""
-        sentenceDeck = []
-        articleDeck = []
-        examDeck = []
+        stubbornDeck = []
         try? FileManager.default.removeItem(at: legacyFile)
         persist()
     }

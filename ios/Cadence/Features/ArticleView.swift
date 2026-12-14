@@ -8,7 +8,6 @@ struct ArticleView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     let openSettings: () -> Void
-    var resetToken: Int = 0
     @State private var result: ArticleResult?
     @State private var displayedRows: [ArticleWord] = []
     @State private var highlightedForms: [String] = []
@@ -20,13 +19,13 @@ struct ArticleView: View {
     @State private var composerExpanded = true
     @State private var showImage = false
     @State private var chooseText = false
+    @State private var readingDraft = false
     @State private var resultPane = ResultPane.words
     @State private var job: Task<Void, Never>?
     @State private var error: String?
     @State private var notice: String?
     @State private var version = 0
     @State private var extractID = 0
-    @State private var stagePaletteIndex = 0
     @FocusState private var editing: Bool
 
     private enum ResultPane: String, CaseIterable, Hashable {
@@ -40,88 +39,43 @@ struct ArticleView: View {
     }
 
     private var isCompactComposer: Bool {
-        sizeClass != .regular && result != nil && !composerExpanded && job == nil
+        sizeClass != .regular && (result != nil || readingDraft) && !composerExpanded && job == nil
     }
 
     var body: some View {
-        let inKinetic = sizeClass != .regular && job == nil && result == nil
-        let modalOpen = store.activeWord != nil || showImage || chooseText
         ScrollViewReader { proxy in
             Group {
-                if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 20) {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Color.clear.frame(height: 0).id("article.scroll.top")
-                                fullInputCard.padding(20)
-                            }
-                        }
-                        .frame(maxWidth: 440)
-                        ScrollView { resultColumn(proxy: proxy).padding(20) }
+                if sizeClass == .regular && (result != nil || job != nil || readingDraft) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ScrollView { fullInputCard.padding(18) }
+                            .frame(maxWidth: 380)
+                        Divider()
+                        ScrollView { resultColumn(proxy: proxy).padding(18) }
                     }
                 } else {
-                    GeometryReader { geo in
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                Color.clear
-                                    .frame(height: 0)
-                                    .id("article.scroll.top")
-                                VStack(alignment: .leading, spacing: 14) {
-                                    composerSection
-                                        .cadenceLaunchChrome()
-                                if inKinetic {
-                                    Spacer(minLength: 14)
-                                    CadenceKineticStage(
-                                        items: store.articleKineticItems,
-                                        active: store.isEnglishModuleActive(.article) && !editing && !modalOpen,
-                                        paletteIndex: $stagePaletteIndex,
-                                        onSelect: { item in
-                                            editing = false
-                                            store.openWord(WordSelection(
-                                                form: item.title,
-                                                lemma: item.title,
-                                                definition: item.subtitle.isEmpty ? nil : item.subtitle,
-                                                sentence: "",
-                                                origin: "Cadence · 顽固词",
-                                                translation: nil,
-                                                reading: nil,
-                                                knownInPlan: true
-                                            ))
-                                        }
-                                    )
-                                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
-                                } else {
-                                    resultColumn(proxy: proxy)
-                                }
-                            }
-                            .frame(minHeight: max(0, geo.size.height - 20), alignment: .top)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 10)
-                            .padding(.bottom, inKinetic ? 8 : 24)
-                            .background {
-                                if editing {
-                                    Color.clear
-                                        .contentShape(Rectangle())
-                                        .onTapGesture { editing = false }
-                                }
-                            }
-                            .animation(reduceMotion ? nil : CadenceMotion.morph, value: inKinetic)
-                            }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            composerSection
+                            resultColumn(proxy: proxy)
                         }
-                        .scrollDisabled(inKinetic && !editing)
+                        .padding(18)
+                        .frame(maxWidth: 700, alignment: .leading)
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
-            .background {
-                CadenceKineticBackdrop(
-                    paletteIndex: stagePaletteIndex,
-                    inKineticMode: inKinetic,
-                    active: editing,
-                    busy: job != nil,
-                    visible: store.isEnglishModuleActive(.article)
-                )
+            .background(StudyPaper.canvas.ignoresSafeArea())
+            .onAppear {
+                cachedWordCount = Self.countWords(in: store.article)
+                if result == nil, job == nil, let saved = store.lastExtraction,
+                   saved.draft == store.article, saved.book == store.book {
+                    result = saved.result
+                    highlightedForms = saved.forms
+                    showRecorded = saved.result.results.isEmpty && !(saved.result.recordedResults ?? []).isEmpty
+                    refreshDisplayedRows()
+                    composerExpanded = false
+                }
             }
-            .onAppear { cachedWordCount = Self.countWords(in: store.article) }
             .onChange(of: store.article) { _, newValue in
                 cachedWordCount = Self.countWords(in: newValue)
                 clearResult()
@@ -132,15 +86,11 @@ struct ArticleView: View {
                 if reduceMotion { proxy.scrollTo("article-top", anchor: .top) }
                 else { withAnimation(CadenceMotion.morph) { proxy.scrollTo("article-top", anchor: .top) } }
             }
-            .onChange(of: resetToken) { _, _ in
-                editing = false
-                showImage = false
-                chooseText = false
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    proxy.scrollTo("article.scroll.top", anchor: .top)
-                }
+        }
+        .onDisappear {
+            if !store.englishPath.contains(.article) {
+                job?.cancel()
+                store.endThinkingHaptics()
             }
         }
         .onChange(of: editing) { _, focused in
@@ -179,28 +129,9 @@ struct ArticleView: View {
 
     @ViewBuilder
     private var composerSection: some View {
-        ZStack {
-            if isCompactComposer {
-                compactInputBar
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.98, anchor: .top)),
-                                removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
-                            )
-                    )
-            } else {
-                fullInputCard
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .top)),
-                                removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
-                            )
-                    )
-            }
+        Group {
+            if isCompactComposer { compactInputBar }
+            else { fullInputCard }
         }
         .id("article-top")
     }
@@ -267,7 +198,7 @@ struct ArticleView: View {
 
     private var fullInputCard: some View {
         @Bindable var store = store
-        let canCollapse = sizeClass != .regular && result != nil && job == nil
+        let canCollapse = sizeClass != .regular && (result != nil || readingDraft) && job == nil
         let hasText = !Grammar.clean(store.article).isEmpty
         return VStack(alignment: .leading, spacing: 10) {
             if canCollapse {
@@ -295,7 +226,7 @@ struct ArticleView: View {
             DraftEditor(
                 text: $store.article,
                 title: "英文文章",
-                prompt: "....",
+                prompt: "粘贴文章，或导入图片和文本文件",
                 maxLines: 6,
                 editorFocus: $editing,
                 visible: store.isEnglishModuleActive(.article),
@@ -306,6 +237,21 @@ struct ArticleView: View {
                 onTextFile: { chooseText = true }
             )
 
+            if hasText && job == nil {
+                HStack {
+                    Text("\(cachedWordCount) 词").foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        editing = false
+                        readingDraft = result == nil
+                        resultPane = .reading
+                        composerExpanded = false
+                        version += 1
+                    } label: {
+                        Label("直接阅读", systemImage: "book").frame(minHeight: 44)
+                    }
+                }.font(.subheadline)
+            }
             if job != nil || hasText {
                 CadenceActionMorphBar(
                     title: "提取生词",
@@ -348,11 +294,18 @@ struct ArticleView: View {
                     }
                 }
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
+            } else if readingDraft {
+                VStack(alignment: .leading, spacing: 14) {
+                    if sizeClass != .regular {
+                        Button("提取生词", action: extract).frame(minHeight: 44)
+                    }
+                    articleText
+                }
             } else if let result {
                 VStack(alignment: .leading, spacing: 12) {
                     CadenceCard(padding: 15, cornerRadius: 18) {
                         HStack(spacing: 8) {
-                            Text(result.matched == 0 ? "未命中" : "\(result.matched) 个词")
+                            Text(result.matched == 0 ? "未找到生词" : "\(result.matched) 个词")
                                 .font(.headline)
                             Spacer()
                             CadenceSlidingTabs(
@@ -391,28 +344,28 @@ struct ArticleView: View {
                         } else if !result.excludedWords.isEmpty {
                             Divider().overlay(Color.cadenceLine)
                             CadenceAccordion(isExpanded: $showExcluded) {
-                                Text("已滤除 · \(result.excludedWords.count)")
+                                Text("已排除 · \(result.excludedWords.count)")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.primary)
                             } content: {
-                                Text(result.excludedWords.joined(separator: " · "))
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                CadenceReadableText(text: result.excludedWords.joined(separator: " · "),
+                                                    fontTextStyle: .subheadline, origin: "Cadence · 文章提词",
+                                                    allowSentenceStudy: false, customTapWord: { lookupListedWord($0.text) })
                             }
                         }
 
                         if !result.ambiguous.isEmpty {
                             Divider().overlay(Color.cadenceLine)
                             CadenceAccordion(isExpanded: $showAmbiguous) {
-                                Text("歧义 · \(result.ambiguous.count)")
+                                Text("多个原形 · \(result.ambiguous.count)")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.primary)
                             } content: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     ForEach(result.ambiguous) { word in
-                                        Text("\(word.form)（\(word.count) 次） · " + word.candidates.joined(separator: " / "))
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
+                                        CadenceReadableText(text: "\(word.form)（\(word.count) 次） · " + word.candidates.joined(separator: " / "),
+                                                            fontTextStyle: .subheadline, origin: "Cadence · 文章提词",
+                                                            allowSentenceStudy: false, customTapWord: { lookupListedWord($0.text) })
                                     }
                                 }
                             }
@@ -423,28 +376,7 @@ struct ArticleView: View {
                     .cadenceFocusReveal(trigger: version)
 
                     if resultPane == .reading {
-                        let paragraphs = store.article
-                            .components(separatedBy: .newlines)
-                            .map(Grammar.clean)
-                            .filter { !$0.isEmpty }
-                        if !paragraphs.isEmpty {
-                            CadenceCard(padding: 16, cornerRadius: 18, scrollSpring: false) {
-                                LazyVStack(alignment: .leading, spacing: 12) {
-                                    ForEach(Array(paragraphs.enumerated()), id: \.offset) { index, paragraph in
-                                        CadenceReadableText(
-                                            text: paragraph,
-                                            fontTextStyle: .body,
-                                            lineSpacing: 7,
-                                            origin: "Cadence · 文章提词",
-                                            highlightedTerms: highlightedForms
-                                        )
-                                        if index < paragraphs.count - 1 {
-                                            Divider().overlay(Color.cadenceLine.opacity(0.6))
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        articleText
                     } else if !displayedRows.isEmpty {
                         LazyVStack(spacing: 8) {
                             ForEach(Array(displayedRows.enumerated()), id: \.element.id) { index, row in
@@ -464,7 +396,7 @@ struct ArticleView: View {
                                                     )
                                                 }
                                                 if let meaning = row.meaning, !meaning.isEmpty {
-                                                    Text(meaning)
+                                                    Text(StudyChinese.meaning(meaning))
                                                         .font(.subheadline)
                                                         .foregroundStyle(.secondary)
                                                         .lineLimit(2)
@@ -496,6 +428,26 @@ struct ArticleView: View {
         .animation(reduceMotion ? nil : CadenceMotion.focusReveal, value: job != nil)
     }
 
+    private func lookupListedWord(_ form: String) {
+        let origin = "Cadence · 文章提词"
+        if let token = Grammar.lookupTokens(in: store.article).first(where: { Grammar.key($0.text) == Grammar.key(form) }) {
+            store.openWord(token: token, in: store.article, origin: origin)
+        } else {
+            store.openWord(WordSelection(form: form, lemma: nil, definition: nil, sentence: "", origin: origin,
+                                         translation: nil, reading: nil))
+        }
+    }
+
+    private var articleText: some View {
+        let paragraphs = store.article.components(separatedBy: .newlines).map(Grammar.clean).filter { !$0.isEmpty }
+        return LazyVStack(alignment: .leading, spacing: 20) {
+            ForEach(paragraphs.indices, id: \.self) { i in
+                CadenceReadableText(text: paragraphs[i], fontTextStyle: .body, lineSpacing: 7,
+                                    origin: "Cadence · 文章提词", highlightedTerms: highlightedForms)
+            }
+        }
+    }
+
     private func recordTab(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button {
             store.playHaptic(.selection)
@@ -517,6 +469,9 @@ struct ArticleView: View {
     }
 
     private func clearResult() {
+        store.lastExtraction = nil
+        readingDraft = false
+        composerExpanded = true
         extractID &+= 1
         job?.cancel()
         job = nil
@@ -556,6 +511,8 @@ struct ArticleView: View {
         }
         editing = false
         extractID &+= 1
+        readingDraft = false
+        resultPane = .words
         let currentID = extractID
         let acctRev = store.accountRevision
         let workRev = store.workspaceRevision
@@ -586,6 +543,7 @@ struct ArticleView: View {
                 let forms = (value.results + (value.recordedResults ?? []))
                     .flatMap(\.forms)
                     .filter { seenForms.insert(Grammar.key($0)).inserted }
+                store.lastExtraction = (store.article, book, value, forms)
                 showRecorded = value.results.isEmpty && !(value.recordedResults ?? []).isEmpty
                 CadenceMotion.run(CadenceMotion.morph, reduced: reduceMotion) {
                     result = value

@@ -58,7 +58,7 @@ struct SettingsView: View {
                         Text(store.memoToken.isEmpty ? store.book.title : "已连接 · \(store.book.title)")
                             .lineLimit(1)
                     } label: {
-                        Label("墨墨与比对词本", systemImage: "books.vertical")
+                        Label("墨墨与词本", systemImage: "books.vertical")
                     }
                 }
             }
@@ -203,7 +203,7 @@ struct SettingsView: View {
                 }
             }
         } message: {
-            Text("将清除草稿、上次分析、保存的 API Key 和墨墨凭证，并取消定时通知、删除跑步打卡。不会删除系统日历、提醒事项或 Apple 健康数据。")
+            Text("将清除草稿、上次分析、保存的 API 密钥和墨墨凭证，并取消定时通知、删除跑步打卡。不会删除系统日历、提醒事项或 Apple 健康数据。")
         }
     }
 
@@ -271,11 +271,11 @@ struct ModelSettingsView: View {
             .disabled(fetch != nil)
             Section {
                 if visible {
-                    TextField("API Key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("API 密钥", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } else {
-                    SecureField("API Key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("API 密钥", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                Toggle("显示 API Key", isOn: Binding(
+                Toggle("显示密钥", isOn: Binding(
                     get: { visible },
                     set: { value in
                         visible = value
@@ -288,7 +288,7 @@ struct ModelSettingsView: View {
                         store.playHaptic(.copy)
                     }
                 }
-                Toggle("在本机记住 API Key", isOn: Binding(
+                Toggle("在本机记住密钥", isOn: Binding(
                     get: { configuration.remember },
                     set: { value in
                         configuration.remember = value
@@ -297,8 +297,8 @@ struct ModelSettingsView: View {
                 ))
             } footer: {
                 Text(Grammar.clean(key).isEmpty && configuration.provider != .deepseek
-                     ? "未填写 API Key 时将使用服务器默认 DeepSeek 模型；如需使用所选服务商，请填写对应 API Key。"
-                     : "留空使用服务器的默认 DeepSeek 模型。记住的密钥储存在本机钥匙串。")
+                     ? "留空将使用默认的 DeepSeek 模型。使用所选服务商需填写密钥。"
+                     : "留空使用默认的 DeepSeek 模型。密钥保存在本机钥匙串。")
             }
             if let message { Section { InlineError(message: message) } }
         }
@@ -347,7 +347,7 @@ struct ModelSettingsView: View {
                 consent = true
                 commitSave(consent: true)
             }
-            Button("仅保存配置（暂不开启）") {
+            Button("仅保存设置") {
                 commitSave(consent: false)
             }
             Button("取消", role: .cancel) {}
@@ -359,9 +359,9 @@ struct ModelSettingsView: View {
 
     private var disclosure: String {
         if Grammar.clean(key).isEmpty {
-            return "使用服务器默认模型时，Cadence 服务会将分析、查词或找题所需的材料转发给 DeepSeek。选择「在线识别」时会发送选定区域的图片。"
+            return "使用服务器默认模型时，Cadence 服务会将分析、查词或查题所需的材料转发给 DeepSeek。选择「在线识别」时会发送选定区域的图片。"
         }
-        return "使用个人 Key 时，App 直接连接\(configuration.provider.title) · \(Grammar.clean(configuration.baseUrl))，发送 AI 功能所需的文字或选定图片。Key 仅随请求发送给该地址。"
+        return "使用个人密钥时，App 直接连接\(configuration.provider.title) · \(Grammar.clean(configuration.baseUrl))，发送 AI 功能所需的文字或选定图片。密钥只发送到该地址。"
     }
 
     private func save() {
@@ -475,9 +475,9 @@ struct MemoSettingsView: View {
                     }
                 }
             } footer: {
-                Text("连接时，例句管理与顽固词同步由 App 直连墨墨开放接口（open.maimemo.com），云词本比对与新增入计划经 Cadence 服务转发。凭证保存在本机钥匙串。")
+                Text("连接时，例句管理与顽固词同步由 App 直连墨墨开放接口（open.maimemo.com），云词本比对与加入学习计划经 Cadence 服务转发。凭证保存在本机钥匙串。")
             }
-            Section("比对词本") {
+            Section("匹配词本") {
                 Picker("选择词本", selection: $book) {
                     ForEach(choices) { Text($0.title).tag($0) }
                 }
@@ -579,10 +579,10 @@ private struct PrivacyView: View {
     var body: some View {
         List {
             Section("本机处理") {
-                Text("识图默认使用设备上的 Vision。相册仅共享你选中的图片。句子、文章草稿、最近分析、偏好和跑步打卡记录保存在 App 沙盒；选择记住的 API Key 和连接凭证保存在本机钥匙串。经你按需授权的系统日历、系统提醒事项、定时通知以及 Apple 健康只读数据（跑步、睡眠、HRV 与静息心率）均仅在设备端读写和展示，不上传至任何服务器。")
+                Text("识图默认使用设备上的 Vision。相册仅共享你选中的图片，拍照取字时才申请相机权限。句子、文章草稿、最近分析、真题收藏与查看记录、偏好和跑步打卡记录保存在 App 沙盒；选择记住的 API 密钥和连接凭证保存在本机钥匙串。经你按需授权的系统日历、系统提醒事项、定时通知以及 Apple 健康只读数据（跑步、睡眠、HRV 与静息心率）均仅在设备端读写和展示，不上传至任何服务器。")
             }
             Section("在线服务") {
-                Text("使用个人 API Key 时，App 直接向模型设置中的地址发送 AI 请求；真题原文与参考答案由 App 直接从公开真题出处（english-exam.lazynote.cn）按题目编号读取；墨墨例句管理与顽固词读取直连墨墨开放接口（open.maimemo.com），服务器默认模型与其余词本接口使用 Cadence 服务。在线 AI 及墨墨数据交换由设置中的开关控制。")
+                Text("使用个人 API 密钥时，App 直接向模型设置中的地址发送 AI 请求；真题原文与参考答案由 App 直接从公开真题出处（english-exam.lazynote.cn）按题目编号读取；墨墨例句管理与顽固词读取直连墨墨开放接口（open.maimemo.com），服务器默认模型与其余词本接口使用 Cadence 服务。在线 AI 及墨墨数据交换由设置中的开关控制。")
                 if let value = (Bundle.main.object(forInfoDictionaryKey: "CadencePrivacyPolicyURL") as? String)
                     ?? (Bundle.main.object(forInfoDictionaryKey: "ClausePrivacyPolicyURL") as? String),
                    let url = URL(string: value), Client.isSecure(url) {

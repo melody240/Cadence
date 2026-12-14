@@ -1,3 +1,4 @@
+import AVFoundation
 import ImageIO
 import PhotosUI
 import SwiftUI
@@ -15,6 +16,8 @@ struct ImageImportView: View {
     @State private var photo: PhotosPickerItem?
     @State private var image: UIImage?
     @State private var chooseFile = false
+    @State private var cameraOpen = false
+    @State private var cameraDenied = false
     @State private var showCropControls = false
     @State private var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var dragStart: CGPoint?
@@ -31,6 +34,19 @@ struct ImageImportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     CadenceCard(padding: 15, cornerRadius: 18) {
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                            Button {
+                                Task { @MainActor in
+                                    if await AVCaptureDevice.requestAccess(for: .video) { cameraOpen = true }
+                                    else { cameraDenied = true }
+                                }
+                            } label: {
+                                Label("拍照取字", systemImage: "camera")
+                                    .font(.headline).frame(maxWidth: .infinity, minHeight: 46)
+                                    .foregroundStyle(theme.tint).background(theme.tintSoft, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .accessibilityIdentifier("image.camera")
+                        }
                         HStack(spacing: 10) {
                             PhotosPicker(selection: $photo, matching: .images) {
                                 Label("相册", systemImage: "photo.on.rectangle")
@@ -92,7 +108,7 @@ struct ImageImportView: View {
                             }
                             preview(image)
                             CadenceAccordion(isExpanded: $showCropControls) {
-                                Text("精确调整边距")
+                                Text("调整裁剪范围")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.primary)
                             } content: {
@@ -115,7 +131,7 @@ struct ImageImportView: View {
                                     cancel: { job?.cancel() }
                                 )
                             } else {
-                                StudyAction(title: "设备上识别（离线）", icon: "text.viewfinder", luminous: false) {
+                                StudyAction(title: "离线识别", icon: "text.viewfinder", luminous: false) {
                                     recognize(online: false)
                                 }
                                 if store.aiAllowed {
@@ -123,7 +139,7 @@ struct ImageImportView: View {
                                         .font(.subheadline)
                                         .padding(10)
                                         .background(theme.subtleCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    StudyAction(title: "视觉模型在线识别", icon: "sparkles", luminous: true) {
+                                    StudyAction(title: "在线识别", icon: "sparkles", luminous: true) {
                                         recognize(online: true)
                                     }
                                 }
@@ -204,6 +220,18 @@ struct ImageImportView: View {
                     .font(.subheadline.weight(.semibold))
                 }
             }
+            .fullScreenCover(isPresented: $cameraOpen) {
+                StudyCamera { captured in
+                    cameraOpen = false
+                    if let captured { load(captured.jpegData(compressionQuality: 0.94)) }
+                }.ignoresSafeArea()
+            }
+            .alert("未获得相机权限", isPresented: $cameraDenied) {
+                Button("取消", role: .cancel) {}
+                Button("打开设置") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            } message: { Text("可以改用相册或文件，也可以在系统设置中允许使用相机。") }
             .task(id: photo) {
                 guard let picked = photo else { return }
                 defer {
@@ -430,17 +458,17 @@ struct ImageImportView: View {
                         )
                         guard store.modelRevision == modelRev, store.aiAllowed else { return }
                         text = value.text
-                        feedback = "在线识别完成。"
+                        feedback = nil
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
                         try Task.checkCancellation()
                         text = try await Self.vision(jpeg)
-                        feedback = "当前在线模型不支持图片输入或暂不可用，已改用设备离线识别。"
+                        feedback = "在线识别失败，已切换为离线识别。"
                     }
                 } else {
                     text = try await Self.vision(jpeg)
-                    feedback = "设备识别完成。"
+                    feedback = nil
                 }
                 try Task.checkCancellation()
                 guard recognizeID == reqID else { return }
@@ -454,7 +482,7 @@ struct ImageImportView: View {
                 store.playHaptic(.arrive(3))
             } catch is CancellationError {
                 if recognizeID == reqID {
-                    feedback = "已取消本次识别。"
+                    feedback = "已取消识别。"
                     store.playHaptic(.soft)
                 }
             } catch {
@@ -477,5 +505,29 @@ struct ImageImportView: View {
             }
         }
         return try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+    }
+}
+
+private struct StudyCamera: UIViewControllerRepresentable {
+    let finish: (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.cameraCaptureMode = .photo
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+
+    @MainActor final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let finish: (UIImage?) -> Void
+        init(_ finish: @escaping (UIImage?) -> Void) { self.finish = finish }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { finish(nil) }
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            finish(info[.originalImage] as? UIImage)
+        }
     }
 }
