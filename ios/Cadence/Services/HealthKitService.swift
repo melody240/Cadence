@@ -871,6 +871,7 @@ final class HealthKitService: @unchecked Sendable {
                 let fromWatch = sample.sourceRevision.productType?.hasPrefix("Watch") == true || sample.device?.model == "Watch"
                 let bundle = sample.sourceRevision.source.bundleIdentifier
                 let ownSource = bundle == Bundle.main.bundleIdentifier
+                    || Bundle.main.bundleIdentifier.map { "\($0).watchkitapp" } == bundle
                     || bundle == "cn.cadence.reader.watchkitapp"
                     || bundle == "cn.clause.reader.watchkitapp"
                 let systemSession = fromWatch && (bundle.hasPrefix("com.apple.") || ownSource)

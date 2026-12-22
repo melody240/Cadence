@@ -13705,11 +13705,15 @@ private struct StressHeroPreparedData {
     let domainStart: Date
     let domainEnd: Date
     let domainSpan: TimeInterval
+    let totalSlots: Int
+    let isSparseHRVOnly: Bool
+    let minNeighborFrac: Double
     let xFractions: [Double]
     let scores: [Int]
+    let grades: [StressGrade]
     let zones: [StressZoneBand]
     let tints: [Color]
-    let runs: [[Int]]
+    let indicesByGrade: [(grade: StressGrade, tint: Color, indices: [Int])]
     let activityXFractions: [CGFloat]
     let sleepBandFractions: [(startFrac: CGFloat, endFrac: CGFloat)]
     let curveSleepAverage: Int?
@@ -13717,7 +13721,10 @@ private struct StressHeroPreparedData {
     let zoneMinutes: [(zone: StressZoneBand, minutes: Int)]
 
     func normalizedX(for date: Date) -> Double {
-        min(1.0, max(0.0, date.timeIntervalSince(domainStart) / domainSpan))
+        if let idx = index(ofExactTime: date) {
+            return xFractions[idx]
+        }
+        return min(1.0, max(0.0, date.timeIntervalSince(domainStart) / domainSpan))
     }
 
     func index(ofExactTime target: Date) -> Int? {
@@ -13729,7 +13736,18 @@ private struct StressHeroPreparedData {
             if t == target { return mid }
             if t < target { lo = mid + 1 } else { hi = mid - 1 }
         }
-        return nil
+        // Fallback within the same 6-minute slot (e.g. active Watch breathing reading near slot point)
+        guard !scoredPoints.isEmpty else { return nil }
+        var bestIdx: Int? = nil
+        var bestDelta: TimeInterval = 185
+        for cand in [max(0, min(scoredPoints.count - 1, lo)), max(0, min(scoredPoints.count - 1, lo - 1))] {
+            let d = abs(scoredPoints[cand].time.timeIntervalSince(target))
+            if d < bestDelta {
+                bestDelta = d
+                bestIdx = cand
+            }
+        }
+        return bestIdx
     }
 
     func nearestIndex(to fractionX: Double) -> Int? {
@@ -13750,6 +13768,15 @@ private struct StressHeroPreparedData {
         return abs(xFractions[prev] - fractionX) <= abs(xFractions[lo] - fractionX) ? prev : lo
     }
 
+    private static func kindPriority(_ kind: StressTrendPoint.Kind) -> Int {
+        switch kind {
+        case .measured: 3
+        case .calibrated, .blended: 2
+        case .heart: 1
+        case .gap: 0
+        }
+    }
+
     static func build(
         signature: StressHeroDataSignature,
         points: [StressTrendPoint],
@@ -13758,23 +13785,23 @@ private struct StressHeroPreparedData {
         dayStart: Date?,
         isToday: Bool
     ) -> StressHeroPreparedData {
-        // Check if points are already monotonically sorted to avoid O(N log N) sort when already ordered
-        var filtered: [StressTrendPoint] = []
+        var rawScored: [StressTrendPoint] = []
         var activityTimes: [Date] = []
-        filtered.reserveCapacity(points.count)
-        var alreadySorted = true
-        var lastT: Date = .distantPast
+        rawScored.reserveCapacity(points.count)
+        var latestScoredTime: Date = .distantPast
+        var earliestScoredTime: Date = .distantFuture
+        var latestActivityTime: Date = .distantPast
+
         for pt in points {
             if pt.score != nil {
-                if pt.time < lastT { alreadySorted = false }
-                lastT = pt.time
-                filtered.append(pt)
+                rawScored.append(pt)
+                if pt.time > latestScoredTime { latestScoredTime = pt.time }
+                if pt.time < earliestScoredTime { earliestScoredTime = pt.time }
             } else if pt.isActivityExcluded {
                 activityTimes.append(pt.time)
+                if pt.time > latestActivityTime { latestActivityTime = pt.time }
             }
         }
-        let scored = alreadySorted ? filtered : filtered.sorted { $0.time < $1.time }
-        let sortedActivityTimes = activityTimes.sorted()
 
         let dStart: Date
         let dEnd: Date
@@ -13784,9 +13811,12 @@ private struct StressHeroPreparedData {
             dStart = dayStart
             let noon = cal.date(byAdding: .hour, value: 12, to: dayStart) ?? dayStart.addingTimeInterval(43_200)
             let endOfDay = cal.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
-            let latestRef = max(scored.last?.time ?? dayStart, sortedActivityTimes.last ?? dayStart)
+            let latestRef = max(
+                latestScoredTime == .distantPast ? dayStart : latestScoredTime,
+                latestActivityTime == .distantPast ? dayStart : latestActivityTime
+            )
             if isToday && latestRef <= noon {
-                // Morning calendar-day window (00:00 -> 12:00) aligned 1:1 with StressWatch PRO
+                // Morning calendar-day window (00:00 -> 12:00, 120 × 6-min vertical bar slots) aligned 1:1 with StressWatch PRO
                 dEnd = noon
                 labels = ["00:00", "03:00", "06:00", "09:00", "12:00"]
             } else {
@@ -13794,8 +13824,8 @@ private struct StressHeroPreparedData {
                 labels = ["00:00", "06:00", "12:00", "18:00", "24:00"]
             }
         } else {
-            let latest = scored.last?.time ?? points.last?.time ?? Date()
-            let earliest = scored.first?.time ?? latest.addingTimeInterval(-86_400)
+            let latest = (latestScoredTime == .distantPast ? points.last?.time : latestScoredTime) ?? Date()
+            let earliest = (earliestScoredTime == .distantFuture ? nil : earliestScoredTime) ?? latest.addingTimeInterval(-86_400)
             let rawSpan = latest.timeIntervalSince(earliest)
             if rawSpan >= 6 * 3600 {
                 dStart = max(latest.addingTimeInterval(-86_400), earliest.addingTimeInterval(-1200))
@@ -13812,50 +13842,82 @@ private struct StressHeroPreparedData {
             }
         }
         let span = max(1.0, dEnd.timeIntervalSince(dStart))
+        let slotDuration = StressRealtimeEngine.cadence
+        let totalSlots = max(24, min(240, Int((span / slotDuration).rounded())))
+        let slotWidthSec = span / Double(totalSlots)
 
+        // Snap readings onto discrete 6-minute vertical-bar columns (1 canonical bar per slot; HRV measured takes priority)
+        var scoredBySlot: [Int: StressTrendPoint] = [:]
+        scoredBySlot.reserveCapacity(min(totalSlots, rawScored.count))
+        for pt in rawScored {
+            guard pt.time >= dStart.addingTimeInterval(-60), pt.time <= dEnd.addingTimeInterval(60) else { continue }
+            let rawSlot = Int(floor(pt.time.timeIntervalSince(dStart) / slotWidthSec))
+            let col = min(totalSlots - 1, max(0, rawSlot))
+            if let existing = scoredBySlot[col] {
+                let pNew = kindPriority(pt.kind)
+                let pOld = kindPriority(existing.kind)
+                if pNew > pOld || (pNew == pOld && pt.time >= existing.time) {
+                    scoredBySlot[col] = pt
+                }
+            } else {
+                scoredBySlot[col] = pt
+            }
+        }
+
+        let sortedCols = scoredBySlot.keys.sorted()
+        var scored: [StressTrendPoint] = []
         var xFracs: [Double] = []
         var pointScores: [Int] = []
+        var pointGrades: [StressGrade] = []
         var pointZones: [StressZoneBand] = []
         var pointTints: [Color] = []
-        xFracs.reserveCapacity(scored.count)
-        pointScores.reserveCapacity(scored.count)
-        pointZones.reserveCapacity(scored.count)
-        pointTints.reserveCapacity(scored.count)
+        scored.reserveCapacity(sortedCols.count)
+        xFracs.reserveCapacity(sortedCols.count)
+        pointScores.reserveCapacity(sortedCols.count)
+        pointGrades.reserveCapacity(sortedCols.count)
+        pointZones.reserveCapacity(sortedCols.count)
+        pointTints.reserveCapacity(sortedCols.count)
 
-        var contiguousRuns: [[Int]] = []
-        var currentRun: [Int] = []
-        var actCursor = 0
+        let gradeOrder: [StressGrade] = [.low, .daily, .slightlyHigh, .high, .veryHigh]
+        var bucketsByGrade: [StressGrade: [Int]] = [:]
+        var minDeltaFrac = 1.0
 
-        for (idx, pt) in scored.enumerated() {
-            let s = pt.score ?? 26
-            xFracs.append(min(1.0, max(0.0, pt.time.timeIntervalSince(dStart) / span)))
-            pointScores.append(s)
-            pointZones.append(StressZoneBand.from(score: s))
-            pointTints.append(CadencePulseCompanionView.companionTint(for: StressGrade.from(score: s)))
-
+        for (idx, col) in sortedCols.enumerated() {
+            guard let pt = scoredBySlot[col] else { continue }
+            let s = min(100, max(1, pt.score ?? 26))
+            let frac = (Double(col) + 0.5) / Double(totalSlots)
             if idx > 0 {
-                let prev = scored[idx - 1]
-                let gap = pt.time.timeIntervalSince(prev.time)
-                let maxBridge = max(prev.lifetime * 2.4, 48 * 60)
-                // Break curve cleanly across activity-excluded slots so walking/exercise gaps never draw fake bridges
-                while actCursor < sortedActivityTimes.count && sortedActivityTimes[actCursor] <= prev.time {
-                    actCursor += 1
-                }
-                let hasActivityBetween = actCursor < sortedActivityTimes.count && sortedActivityTimes[actCursor] < pt.time
-                if gap > maxBridge || hasActivityBetween {
-                    contiguousRuns.append(currentRun)
-                    currentRun = []
-                }
+                minDeltaFrac = min(minDeltaFrac, max(0.001, frac - xFracs[idx - 1]))
             }
-            currentRun.append(idx)
-        }
-        if !currentRun.isEmpty {
-            contiguousRuns.append(currentRun)
+            let grade = StressGrade.from(score: s)
+            let zone = StressZoneBand.from(score: s)
+            let tint = CadencePulseCompanionView.companionTint(for: grade)
+
+            scored.append(pt)
+            xFracs.append(frac)
+            pointScores.append(s)
+            pointGrades.append(grade)
+            pointZones.append(zone)
+            pointTints.append(tint)
+            bucketsByGrade[grade, default: []].append(idx)
         }
 
-        let activityFracs: [CGFloat] = sortedActivityTimes.compactMap { t in
-            guard t >= dStart && t <= dEnd else { return nil }
-            return CGFloat(min(1.0, max(0.0, t.timeIntervalSince(dStart) / span)))
+        let groupedGrades: [(grade: StressGrade, tint: Color, indices: [Int])] = gradeOrder.compactMap { g in
+            guard let list = bucketsByGrade[g], !list.isEmpty else { return nil }
+            return (g, CadencePulseCompanionView.companionTint(for: g), list)
+        }
+
+        let sparseHRVOnly = !scored.isEmpty && !scored.contains(where: { $0.kind != .measured }) && scored.count <= 36
+
+        var activityCols = Set<Int>()
+        for t in activityTimes where t >= dStart && t <= dEnd {
+            let col = min(totalSlots - 1, max(0, Int(floor(t.timeIntervalSince(dStart) / slotWidthSec))))
+            if scoredBySlot[col] == nil {
+                activityCols.insert(col)
+            }
+        }
+        let activityFracs: [CGFloat] = activityCols.sorted().map { col in
+            CGFloat((Double(col) + 0.5) / Double(totalSlots))
         }
 
         let rawBands: [(start: Date, end: Date)] = {
@@ -13886,11 +13948,15 @@ private struct StressHeroPreparedData {
             return bands.filter { $0.end > $0.start }
         }()
 
-        let bandFracs: [(startFrac: CGFloat, endFrac: CGFloat)] = rawBands.map { b in
-            (
-                CGFloat(min(1.0, max(0.0, b.start.timeIntervalSince(dStart) / span))),
-                CGFloat(min(1.0, max(0.0, b.end.timeIntervalSince(dStart) / span)))
-            )
+        // Align sleep window boundaries cleanly to slot gutter edges so vertical bars are never sliced down the middle
+        let invTotalSlots = 1.0 / Double(totalSlots)
+        let bandFracs: [(startFrac: CGFloat, endFrac: CGFloat)] = rawBands.compactMap { b in
+            let rawS = min(1.0, max(0.0, b.start.timeIntervalSince(dStart) / span))
+            let rawE = min(1.0, max(0.0, b.end.timeIntervalSince(dStart) / span))
+            let sSlot = floor(rawS * Double(totalSlots)) * invTotalSlots
+            let eSlot = ceil(rawE * Double(totalSlots)) * invTotalSlots
+            guard eSlot > sSlot else { return nil }
+            return (CGFloat(min(1.0, max(0.0, sSlot))), CGFloat(min(1.0, max(0.0, eSlot))))
         }
 
         let resolvedSleepAvg: Int? = {
@@ -13922,11 +13988,15 @@ private struct StressHeroPreparedData {
             domainStart: dStart,
             domainEnd: dEnd,
             domainSpan: span,
+            totalSlots: totalSlots,
+            isSparseHRVOnly: sparseHRVOnly,
+            minNeighborFrac: minDeltaFrac,
             xFractions: xFracs,
             scores: pointScores,
+            grades: pointGrades,
             zones: pointZones,
             tints: pointTints,
-            runs: contiguousRuns,
+            indicesByGrade: groupedGrades,
             activityXFractions: activityFracs,
             sleepBandFractions: bandFracs,
             curveSleepAverage: resolvedSleepAvg,
@@ -14562,6 +14632,8 @@ private struct StressOpenCanvasHero: View {
                                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                                     }
                                 }
+                                .padding(.top, 13)
+                                .padding(.bottom, 6)
                                 .frame(width: labelGutter, height: waveHeight)
 
                                 TimelineView(.animation(minimumInterval: 1.0 / 120.0, paused: (!isRevealAnimating && !isSimulating) || !isActive || reduceMotion)) { context in
@@ -14588,8 +14660,8 @@ private struct StressOpenCanvasHero: View {
                                                 )
                                             }
 
-                                            let topPad: CGFloat = 10
-                                            let bottomPad: CGFloat = 8
+                                            let topPad: CGFloat = 13
+                                            let bottomPad: CGFloat = 6
                                             let plotW = max(1, sz.width)
                                             let plotH = max(1, sz.height - topPad - bottomPad)
                                             let baselineY = topPad + plotH
@@ -14599,236 +14671,155 @@ private struct StressOpenCanvasHero: View {
                                                 return topPad + (1.0 - norm) * plotH
                                             }
 
-                                            // Edge-dissolved horizontal physiological guides (25, 50, 75 — industry standard)
-                                            let guidePeak = dark ? Color.white.opacity(0.075) : CadenceStudioPalette.charcoal.opacity(0.065)
-                                            let guideGrad = Gradient(stops: [
-                                                .init(color: .clear, location: 0.0),
-                                                .init(color: guidePeak, location: 0.10),
-                                                .init(color: guidePeak, location: 0.90),
-                                                .init(color: .clear, location: 1.0),
-                                            ])
-                                            for level in [75.0, 50.0, 25.0] {
-                                                let gy = yPos(level)
-                                                var guide = Path()
-                                                guide.move(to: CGPoint(x: 0, y: gy))
-                                                guide.addLine(to: CGPoint(x: plotW, y: gy))
-                                                ctx.stroke(
-                                                    guide,
-                                                    with: .linearGradient(guideGrad, startPoint: CGPoint(x: 0, y: gy), endPoint: CGPoint(x: plotW, y: gy)),
-                                                    lineWidth: 0.8
-                                                )
+                                            let slotPitch = plotW / CGFloat(max(1, prepared.totalSlots))
+                                            let slotGap = min(0.70, max(0.32, slotPitch * 0.22))
+                                            var baseBarW = max(0.95, min(4.2, slotPitch - slotGap))
+                                            if prepared.isSparseHRVOnly {
+                                                let maxSafeW = max(baseBarW, CGFloat(prepared.minNeighborFrac) * plotW * 0.74)
+                                                baseBarW = min(maxSafeW, max(baseBarW, min(3.4, plotW / 112.0)))
                                             }
+                                            let barCorner = min(1.05, baseBarW * 0.26)
 
-                                            // In-place scissor clip ONLY during the 0.88s entrance reveal (zero offscreen bitmap allocation!)
-                                            var waveCtx = ctx
-                                            if revealProgress < 0.999 {
-                                                waveCtx.clip(to: Path(CGRect(x: 0, y: 0, width: plotW * revealProgress + 6, height: sz.height)))
-                                            }
-
-                                            // Subtle muted-grey vertical markers for activity/motion-excluded time slots (aligns with StressWatch PRO)
-                                            if !prepared.activityXFractions.isEmpty {
-                                                let actW = max(3.0, min(5.0, plotW / 86.0))
-                                                let actH = plotH * 0.44 * revealProgress
-                                                let actTop = baselineY - actH
-                                                let actColor = CadenceStudioPalette.secondaryInk
-                                                for frac in prepared.activityXFractions {
-                                                    let ax = frac * plotW
-                                                    let rect = CGRect(x: ax - actW * 0.5, y: actTop, width: actW, height: max(2, actH))
-                                                    waveCtx.fill(
-                                                        Path(roundedRect: rect, cornerRadius: actW * 0.5),
-                                                        with: .linearGradient(
-                                                            Gradient(colors: [
-                                                                actColor.opacity(dark ? 0.24 : 0.17),
-                                                                actColor.opacity(dark ? 0.06 : 0.04),
-                                                            ]),
-                                                            startPoint: CGPoint(x: ax, y: actTop),
-                                                            endPoint: CGPoint(x: ax, y: baselineY)
-                                                        )
-                                                    )
-                                                }
-                                            }
-
-                                            // Soft edge-feathered nocturnal sleep backdrop band + moon glyph behind grade-colored curve
+                                            // 1. StressWatch-style architectural nocturnal sleep column (top violet cap + centered moon glyph)
                                             let sleepTint = CadenceStudioPalette.violetAdaptive
-                                            let bandPeak = dark ? 0.145 : 0.088
-                                            let bandMid = dark ? 0.105 : 0.064
-                                            let edgeStroke = dark ? 0.22 : 0.14
+                                            let sleepFillTop = dark ? 0.16 : 0.095
+                                            let sleepFillBot = dark ? 0.085 : 0.048
+                                            let sleepCapAlpha = dark ? 0.76 : 0.58
                                             for band in prepared.sleepBandFractions {
                                                 let x0 = band.startFrac * plotW
                                                 let x1 = band.endFrac * plotW
                                                 let bw = x1 - x0
-                                                guard bw >= 2.5 else { continue }
-                                                let bandRect = CGRect(x: x0, y: topPad - 2, width: bw, height: plotH + 4)
-                                                waveCtx.fill(
-                                                    Path(roundedRect: bandRect, cornerRadius: min(10, bw * 0.35)),
+                                                guard bw >= 2.0 else { continue }
+                                                let bandRect = CGRect(x: x0, y: topPad, width: bw, height: plotH)
+                                                ctx.fill(
+                                                    Path(bandRect),
                                                     with: .linearGradient(
-                                                        Gradient(stops: [
-                                                            .init(color: .clear, location: 0.0),
-                                                            .init(color: sleepTint.opacity(bandPeak), location: 0.16),
-                                                            .init(color: sleepTint.opacity(bandMid), location: 0.80),
-                                                            .init(color: .clear, location: 1.0),
+                                                        Gradient(colors: [
+                                                            sleepTint.opacity(sleepFillTop),
+                                                            sleepTint.opacity(sleepFillBot),
                                                         ]),
-                                                        startPoint: CGPoint(x: x0, y: topPad - 2),
-                                                        endPoint: CGPoint(x: x0, y: baselineY + 2)
+                                                        startPoint: CGPoint(x: x0, y: topPad),
+                                                        endPoint: CGPoint(x: x0, y: baselineY)
                                                     )
                                                 )
 
-                                                for edgeX in [x0, x1] where edgeX > 2.5 && edgeX < plotW - 2.5 {
-                                                    var boundary = Path()
-                                                    boundary.move(to: CGPoint(x: edgeX, y: topPad + 4))
-                                                    boundary.addLine(to: CGPoint(x: edgeX, y: baselineY - 4))
-                                                    waveCtx.stroke(
-                                                        boundary,
-                                                        with: .linearGradient(
-                                                            Gradient(stops: [
-                                                                .init(color: .clear, location: 0.0),
-                                                                .init(color: sleepTint.opacity(edgeStroke), location: 0.25),
-                                                                .init(color: sleepTint.opacity(edgeStroke), location: 0.75),
-                                                                .init(color: .clear, location: 1.0),
-                                                            ]),
-                                                            startPoint: CGPoint(x: edgeX, y: topPad),
-                                                            endPoint: CGPoint(x: edgeX, y: baselineY)
-                                                        ),
-                                                        style: StrokeStyle(lineWidth: 0.75, dash: [2.5, 2.5])
-                                                    )
-                                                }
+                                                let capRect = CGRect(x: x0, y: topPad, width: bw, height: 1.5)
+                                                ctx.fill(Path(capRect), with: .color(sleepTint.opacity(sleepCapAlpha)))
 
-                                                if bw >= 18 {
-                                                    let moonX = min(x1 - 9, x0 + 10)
-                                                    waveCtx.draw(
+                                                if bw >= 16 {
+                                                    let centerX = min(plotW - 7, max(7, (x0 + x1) * 0.5))
+                                                    ctx.draw(
                                                         Text(Image(systemName: "moon.stars.fill"))
                                                             .font(.system(size: 8.5, weight: .semibold))
-                                                            .foregroundStyle(sleepTint.opacity(dark ? 0.78 : 0.62)),
-                                                        at: CGPoint(x: moonX, y: topPad + 7)
+                                                            .foregroundStyle(sleepTint.opacity(dark ? 0.84 : 0.68)),
+                                                        at: CGPoint(x: centerX, y: max(5.5, topPad - 6.0))
                                                     )
                                                 }
                                             }
 
-                                            // Single-pass spline computation shared by both aurora area fill and per-segment curve stroke!
-                                            let peakAlpha: Double = (highlightedZone != nil || isInspecting)
-                                                ? (dark ? 0.22 : 0.15)
-                                                : (dark ? 0.30 : 0.20)
-                                            let midAlpha: Double = dark ? 0.13 : 0.09
-                                            let areaShading: GraphicsContext.Shading = .linearGradient(
-                                                Gradient(stops: [
-                                                    .init(color: CadenceStudioPalette.coralOverload.opacity(peakAlpha), location: 0.0),
-                                                    .init(color: CadenceStudioPalette.tangerine.opacity(peakAlpha * 0.85), location: 0.34),
-                                                    .init(color: CadenceStudioPalette.skyBalance.opacity(midAlpha), location: 0.64),
-                                                    .init(color: CadenceStudioPalette.mintCalm.opacity(midAlpha * 0.60), location: 0.88),
-                                                    .init(color: .clear, location: 1.0),
-                                                ]),
-                                                startPoint: CGPoint(x: 0, y: topPad),
-                                                endPoint: CGPoint(x: 0, y: baselineY)
+                                            // 2. Fine dashed physiological reference lines (100, 75, 50, 25, 0 — StressWatch 4-tier grid)
+                                            let dashStroke = StrokeStyle(lineWidth: 0.75, dash: [2.2, 2.8])
+                                            let guideColor = dark ? Color.white.opacity(0.085) : CadenceStudioPalette.charcoal.opacity(0.075)
+                                            var dashedGuides = Path()
+                                            for level in [100.0, 75.0, 50.0, 25.0] {
+                                                let gy = yPos(level)
+                                                dashedGuides.move(to: CGPoint(x: 0, y: gy))
+                                                dashedGuides.addLine(to: CGPoint(x: plotW, y: gy))
+                                            }
+                                            ctx.stroke(dashedGuides, with: .color(guideColor), style: dashStroke)
+
+                                            var baseLine = Path()
+                                            baseLine.move(to: CGPoint(x: 0, y: baselineY))
+                                            baseLine.addLine(to: CGPoint(x: plotW, y: baselineY))
+                                            ctx.stroke(
+                                                baseLine,
+                                                with: .color(dark ? Color.white.opacity(0.11) : CadenceStudioPalette.charcoal.opacity(0.095)),
+                                                style: StrokeStyle(lineWidth: 0.75, dash: [2.2, 2.8])
                                             )
 
-                                            for runIndices in prepared.runs {
-                                                let coords: [CGPoint] = runIndices.map { i in
-                                                    let x = CGFloat(prepared.xFractions[i]) * plotW
-                                                    let lift = (useSim && i < sim.particles.count) ? CGFloat(sim.particles[i].liftY) : 0
-                                                    let targetY = yPos(Double(prepared.scores[i])) + lift
-                                                    let liveY = revealProgress < 0.999
-                                                        ? (baselineY + (targetY - baselineY) * revealProgress)
-                                                        : targetY
-                                                    return CGPoint(x: x, y: liveY)
+                                            // 3. Muted neutral-grey vertical slot bars for activity/motion-excluded slots
+                                            if !prepared.activityXFractions.isEmpty {
+                                                let actDimmed = isInspecting || highlightedZone != nil
+                                                let actAlpha = actDimmed ? (dark ? 0.10 : 0.07) : (dark ? 0.22 : 0.15)
+                                                let fullActH = plotH * 0.50
+                                                var actPath = Path()
+                                                for frac in prepared.activityXFractions {
+                                                    let revealScale: CGFloat
+                                                    if revealProgress < 0.999 {
+                                                        let delay = frac * 0.26
+                                                        let t = min(1.0, max(0.0, (revealProgress - delay) / 0.74))
+                                                        revealScale = 1.0 - pow(1.0 - t, 3.0)
+                                                    } else {
+                                                        revealScale = 1.0
+                                                    }
+                                                    let barH = fullActH * revealScale
+                                                    guard barH >= 1.2 else { continue }
+                                                    let ax = frac * plotW
+                                                    let rect = CGRect(x: ax - baseBarW * 0.5, y: baselineY - barH, width: baseBarW, height: barH)
+                                                    actPath.addRoundedRect(in: rect, cornerSize: CGSize(width: barCorner, height: barCorner))
                                                 }
-                                                guard !coords.isEmpty else { continue }
+                                                ctx.fill(actPath, with: .color(CadenceStudioPalette.secondaryInk.opacity(actAlpha)))
+                                            }
 
-                                                if coords.count == 1 {
-                                                    let onlyIdx = runIndices[0]
-                                                    let pAlpha = (useSim && onlyIdx < sim.particles.count) ? sim.particles[onlyIdx].alpha : 0.96
-                                                    let c = prepared.tints[onlyIdx]
-                                                    var stem = Path()
-                                                    stem.move(to: coords[0])
-                                                    stem.addLine(to: CGPoint(x: coords[0].x, y: baselineY))
-                                                    waveCtx.stroke(
-                                                        stem,
-                                                        with: .linearGradient(
-                                                            Gradient(colors: [c.opacity(0.65 * pAlpha), .clear]),
-                                                            startPoint: coords[0],
-                                                            endPoint: CGPoint(x: coords[0].x, y: baselineY)
-                                                        ),
-                                                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
-                                                    )
-                                                    continue
+                                            // 4. StressWatch-style discrete vertical bars ("竖格")
+                                            if !useSim && revealProgress >= 0.999 {
+                                                // Zero-waste idle fast-path: batch all 120–240 vertical bars by grade into <=5 GPU fill calls!
+                                                let idleOpacity = dark ? 0.93 : 0.90
+                                                for group in prepared.indicesByGrade {
+                                                    var batch = Path()
+                                                    for i in group.indices {
+                                                        let cx = CGFloat(prepared.xFractions[i]) * plotW
+                                                        let rawTop = yPos(Double(prepared.scores[i]))
+                                                        let barH = max(2.4, baselineY - rawTop)
+                                                        let rect = CGRect(x: cx - baseBarW * 0.5, y: baselineY - barH, width: baseBarW, height: barH)
+                                                        batch.addRoundedRect(in: rect, cornerSize: CGSize(width: barCorner, height: barCorner))
+                                                    }
+                                                    ctx.fill(batch, with: .color(group.tint.opacity(idleOpacity)))
                                                 }
+                                            } else {
+                                                // 120Hz interactive scrub / zone filter / staggered left-to-right entrance rise
+                                                let particleCount = sim.particles.count
+                                                for i in 0..<prepared.scoredPoints.count {
+                                                    let frac = CGFloat(prepared.xFractions[i])
+                                                    let cx = frac * plotW
+                                                    let hasP = useSim && i < particleCount
+                                                    let pAlpha = hasP ? sim.particles[i].alpha : (dark ? 0.93 : 0.90)
+                                                    let pFocus = hasP ? sim.particles[i].focus : 0.0
+                                                    let pLift = hasP ? CGFloat(sim.particles[i].liftY) : 0.0
 
-                                                let segs = SmoothCurveGeometry.segments(through: coords)
-                                                let area = SmoothCurveGeometry.areaPath(segments: segs, baselineY: baselineY)
-                                                waveCtx.fill(area, with: areaShading)
+                                                    let revealScale: CGFloat
+                                                    if revealProgress < 0.999 {
+                                                        let delay = frac * 0.26
+                                                        let t = min(1.0, max(0.0, (revealProgress - delay) / 0.74))
+                                                        revealScale = 1.0 - pow(1.0 - t, 3.0)
+                                                    } else {
+                                                        revealScale = 1.0
+                                                    }
 
-                                                for (localIdx, seg) in segs.enumerated() {
-                                                    let iA = runIndices[localIdx]
-                                                    let iB = runIndices[localIdx + 1]
-                                                    let ptA = prepared.scoredPoints[iA]
-                                                    let ptB = prepared.scoredPoints[iB]
-                                                    let pAAlpha = (useSim && iA < sim.particles.count) ? sim.particles[iA].alpha : 0.96
-                                                    let pBAlpha = (useSim && iB < sim.particles.count) ? sim.particles[iB].alpha : 0.96
-                                                    let pAFocus = (useSim && iA < sim.particles.count) ? sim.particles[iA].focus : 0.0
-                                                    let pBFocus = (useSim && iB < sim.particles.count) ? sim.particles[iB].focus : 0.0
-                                                    let segAlpha = max(pAAlpha, pBAlpha)
-                                                    let focusBoost = max(pAFocus, pBFocus)
-                                                    let isHeartOnly = ptA.kind == .heart || ptB.kind == .heart
-                                                    let effAlpha = segAlpha * (isHeartOnly ? (dark ? 0.80 : 0.74) : 0.98)
+                                                    let rawTop = yPos(Double(prepared.scores[i])) + pLift * 0.65
+                                                    let fullH = max(2.4, baselineY - rawTop)
+                                                    let barH = fullH * revealScale
+                                                    guard barH >= 1.0 else { continue }
 
-                                                    let cA = prepared.tints[iA].opacity(effAlpha)
-                                                    let cB = prepared.tints[iB].opacity(effAlpha)
-
-                                                    var segPath = Path()
-                                                    segPath.move(to: seg.from)
-                                                    segPath.addCurve(to: seg.to, control1: seg.c1, control2: seg.c2)
-                                                    waveCtx.stroke(
-                                                        segPath,
-                                                        with: .linearGradient(
-                                                            Gradient(colors: [cA, cB]),
-                                                            startPoint: seg.from,
-                                                            endPoint: seg.to
-                                                        ),
-                                                        style: StrokeStyle(
-                                                            lineWidth: (isHeartOnly ? 2.0 : 2.4) + CGFloat(focusBoost) * 0.7,
-                                                            lineCap: .round,
-                                                            dash: isHeartOnly ? [4.5, 3.5] : []
-                                                        )
+                                                    let isFocusedBar = (focusedIdx == i)
+                                                    let wBoost: CGFloat = isFocusedBar
+                                                        ? min(1.55, max(1.26, 2.6 / baseBarW))
+                                                        : (1.0 + CGFloat(pFocus) * 0.14)
+                                                    let liveW = baseBarW * wBoost
+                                                    let corner = min(1.25, liveW * 0.28)
+                                                    let rect = CGRect(x: cx - liveW * 0.5, y: baselineY - barH, width: liveW, height: barH)
+                                                    ctx.fill(
+                                                        Path(roundedRect: rect, cornerRadius: corner),
+                                                        with: .color(prepared.tints[i].opacity(pAlpha))
                                                     )
                                                 }
                                             }
 
-                                            // Luminous spring-driven pearl anchors for HRV measured points
-                                            for (i, pt) in prepared.scoredPoints.enumerated() where pt.kind == .measured {
-                                                let hasP = useSim && i < sim.particles.count
-                                                let pAlpha = hasP ? sim.particles[i].alpha : 0.96
-                                                let pFocus = hasP ? sim.particles[i].focus : 0.0
-                                                let pScale = hasP ? CGFloat(sim.particles[i].scale) : 1.0
-                                                let pLift = hasP ? CGFloat(sim.particles[i].liftY) : 0.0
-
-                                                let x = CGFloat(prepared.xFractions[i]) * plotW
-                                                let targetY = yPos(Double(prepared.scores[i])) + pLift
-                                                let y = revealProgress < 0.999
-                                                    ? (baselineY + (targetY - baselineY) * revealProgress)
-                                                    : targetY
-                                                let color = prepared.tints[i]
-
-                                                let haloR = (5.6 + CGFloat(pFocus) * 3.8) * pScale
-                                                waveCtx.fill(
-                                                    Path(ellipseIn: CGRect(x: x - haloR, y: y - haloR, width: haloR * 2, height: haloR * 2)),
-                                                    with: .color(color.opacity((dark ? 0.28 : 0.18) * pAlpha + 0.16 * pFocus))
-                                                )
-                                                let coreR = 3.4 * pScale
-                                                waveCtx.fill(
-                                                    Path(ellipseIn: CGRect(x: x - coreR, y: y - coreR, width: coreR * 2, height: coreR * 2)),
-                                                    with: .color(color.opacity(pAlpha))
-                                                )
-                                                let innerR = 1.4 * pScale
-                                                waveCtx.fill(
-                                                    Path(ellipseIn: CGRect(x: x - innerR, y: y - innerR, width: innerR * 2, height: innerR * 2)),
-                                                    with: .color(CadenceStudioPalette.canvas)
-                                                )
-                                            }
-
-                                            // 120Hz Elastic Vertical Optical Needle + RGB-Blended Luminous Bead
+                                            // 5. 120Hz Elastic Vertical Optical Cursor + Bar-Tip Luminous Cap
                                             let pres = useSim ? min(1.0, max(0.0, sim.beamPresence)) : 0.0
                                             if pres > 0.015 {
                                                 let sx = max(1, min(plotW - 1, CGFloat(sim.beamX) * plotW))
-                                                let sy = topPad + (1.0 - CGFloat(min(1.0, max(0.0, sim.beamYNorm)))) * plotH
+                                                let sy = min(baselineY - 2.4, topPad + (1.0 - CGFloat(min(1.0, max(0.0, sim.beamYNorm)))) * plotH)
                                                 let beamColor = Color(
                                                     red: min(1, max(0, sim.beamR)),
                                                     green: min(1, max(0, sim.beamG)),
@@ -14836,22 +14827,22 @@ private struct StressOpenCanvasHero: View {
                                                 )
 
                                                 var cursor = Path()
-                                                cursor.move(to: CGPoint(x: sx, y: 0))
-                                                cursor.addLine(to: CGPoint(x: sx, y: sz.height))
+                                                cursor.move(to: CGPoint(x: sx, y: max(2, topPad - 6)))
+                                                cursor.addLine(to: CGPoint(x: sx, y: baselineY))
 
                                                 ctx.stroke(
                                                     cursor,
                                                     with: .linearGradient(
                                                         Gradient(stops: [
                                                             .init(color: .clear, location: 0.0),
-                                                            .init(color: beamColor.opacity(0.22 * pres), location: 0.18),
-                                                            .init(color: beamColor.opacity(0.22 * pres), location: 0.82),
+                                                            .init(color: beamColor.opacity(0.20 * pres), location: 0.16),
+                                                            .init(color: beamColor.opacity(0.20 * pres), location: 0.88),
                                                             .init(color: .clear, location: 1.0),
                                                         ]),
                                                         startPoint: CGPoint(x: sx, y: 0),
-                                                        endPoint: CGPoint(x: sx, y: sz.height)
+                                                        endPoint: CGPoint(x: sx, y: baselineY)
                                                     ),
-                                                    style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
+                                                    style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
                                                 )
 
                                                 ctx.stroke(
@@ -14859,25 +14850,25 @@ private struct StressOpenCanvasHero: View {
                                                     with: .linearGradient(
                                                         Gradient(stops: [
                                                             .init(color: .clear, location: 0.0),
-                                                            .init(color: beamColor.opacity(0.92 * pres), location: 0.14),
-                                                            .init(color: beamColor.opacity(0.92 * pres), location: 0.86),
+                                                            .init(color: beamColor.opacity(0.92 * pres), location: 0.12),
+                                                            .init(color: beamColor.opacity(0.92 * pres), location: 0.92),
                                                             .init(color: .clear, location: 1.0),
                                                         ]),
                                                         startPoint: CGPoint(x: sx, y: 0),
-                                                        endPoint: CGPoint(x: sx, y: sz.height)
+                                                        endPoint: CGPoint(x: sx, y: baselineY)
                                                     ),
-                                                    style: StrokeStyle(lineWidth: 1.6, lineCap: .round)
+                                                    style: StrokeStyle(lineWidth: 1.35, lineCap: .round)
                                                 )
 
-                                                let glowR: CGFloat = 10.0 * CGFloat(pres)
+                                                let glowR: CGFloat = 8.5 * CGFloat(pres)
                                                 ctx.fill(
                                                     Path(ellipseIn: CGRect(x: sx - glowR, y: sy - glowR, width: glowR * 2, height: glowR * 2)),
-                                                    with: .color(beamColor.opacity(0.24 * pres))
+                                                    with: .color(beamColor.opacity(0.22 * pres))
                                                 )
-                                                let beadR: CGFloat = 4.6 * CGFloat(pres)
+                                                let beadR: CGFloat = 3.8 * CGFloat(pres)
                                                 let beadRect = CGRect(x: sx - beadR, y: sy - beadR, width: beadR * 2, height: beadR * 2)
-                                                ctx.fill(Path(ellipseIn: beadRect), with: .color(Color.white.opacity(0.95 * pres)))
-                                                ctx.stroke(Path(ellipseIn: beadRect), with: .color(beamColor.opacity(pres)), lineWidth: 2.0)
+                                                ctx.fill(Path(ellipseIn: beadRect), with: .color(Color.white.opacity(0.96 * pres)))
+                                                ctx.stroke(Path(ellipseIn: beadRect), with: .color(beamColor.opacity(pres)), lineWidth: 1.8)
                                             }
                                         }
                                         .overlay {
@@ -14903,60 +14894,39 @@ private struct StressOpenCanvasHero: View {
                             }
                             .padding(.leading, labelGutter + 6)
 
-                            // Whisper-subtle Open-Canvas Legend (Moon Sleep Band + HRV Measured + HR Estimate)
-                            HStack(spacing: 12) {
-                                HStack(spacing: 4.5) {
-                                    Image(systemName: "moon.fill")
-                                        .font(.system(size: 8.5, weight: .bold))
-                                        .foregroundStyle(CadenceStudioPalette.violetAdaptive)
-                                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                        .fill(CadenceStudioPalette.violetAdaptive.opacity(dark ? 0.28 : 0.18))
-                                        .frame(width: 9, height: 7)
-                                    Text(prepared.curveSleepAverage.map { "睡眠 · 均 \($0)%" } ?? "睡眠时段")
-                                        .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                                        .foregroundStyle(
-                                            !prepared.sleepBandFractions.isEmpty
-                                                ? CadenceStudioPalette.ink.opacity(dark ? 0.82 : 0.76)
-                                                : CadenceStudioPalette.secondaryInk.opacity(0.66)
-                                        )
-                                }
+                            // Compact nocturnal sleep & activity-slot markers (only shown when active on chart)
+                            if !prepared.sleepBandFractions.isEmpty || !prepared.activityXFractions.isEmpty {
+                                HStack(spacing: 12) {
+                                    if !prepared.sleepBandFractions.isEmpty {
+                                        HStack(spacing: 4.5) {
+                                            Image(systemName: "moon.fill")
+                                                .font(.system(size: 8.5, weight: .bold))
+                                                .foregroundStyle(CadenceStudioPalette.violetAdaptive)
+                                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                                .fill(CadenceStudioPalette.violetAdaptive.opacity(dark ? 0.28 : 0.18))
+                                                .frame(width: 9, height: 7)
+                                            Text(prepared.curveSleepAverage.map { "睡眠 · 均 \($0)%" } ?? "睡眠时段")
+                                                .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                                                .foregroundStyle(CadenceStudioPalette.ink.opacity(dark ? 0.82 : 0.76))
+                                        }
+                                    }
 
-                                Spacer(minLength: 4)
+                                    Spacer(minLength: 4)
 
-                                HStack(spacing: 10) {
                                     if !prepared.activityXFractions.isEmpty {
                                         HStack(spacing: 4) {
-                                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
                                                 .fill(CadenceStudioPalette.secondaryInk.opacity(dark ? 0.42 : 0.34))
-                                                .frame(width: 4, height: 8)
+                                                .frame(width: 3, height: 8)
                                             Text("活动中")
                                                 .font(.system(size: 10, weight: .medium))
                                                 .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.74))
                                         }
                                     }
-
-                                    HStack(spacing: 4) {
-                                        Circle()
-                                            .fill(CadenceStudioPalette.skyBalance)
-                                            .frame(width: 5.5, height: 5.5)
-                                        Text("HRV 实测")
-                                            .font(.system(size: 10, weight: .medium))
-                                            .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.74))
-                                    }
-
-                                    HStack(spacing: 4) {
-                                        HStack(spacing: 1.5) {
-                                            Capsule().fill(CadenceStudioPalette.secondaryInk.opacity(0.62)).frame(width: 3.5, height: 1.6)
-                                            Capsule().fill(CadenceStudioPalette.secondaryInk.opacity(0.62)).frame(width: 3.5, height: 1.6)
-                                        }
-                                        Text("心率估算")
-                                            .font(.system(size: 10, weight: .medium))
-                                            .foregroundStyle(CadenceStudioPalette.secondaryInk.opacity(0.74))
-                                    }
                                 }
+                                .padding(.leading, labelGutter + 6)
+                                .padding(.top, 1)
                             }
-                            .padding(.leading, labelGutter + 6)
-                            .padding(.top, 1)
                         }
 
                         // 3. Seamless Connected 4-Zone Chromatic Dispersion & Feathered Horizon Strip
